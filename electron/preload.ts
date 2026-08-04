@@ -40,6 +40,7 @@ contextBridge.exposeInMainWorld('museAPI', {
     fetchModels: (params: any) => ipcRenderer.invoke('ai:fetch-models', params),
     chat: (params: any) => ipcRenderer.invoke('ai:chat', params),
     generateImage: (params: any) => ipcRenderer.invoke('ai:generate-image', params),
+    summarize: (params: { content: string }) => ipcRenderer.invoke('ai:summarize', params),
     onChatStreamData: (callback: any) => {
       const handler = (_event: any, data: any) => callback(data);
       ipcRenderer.on('chat-stream-data', handler);

@@ -24,9 +24,7 @@ export class McpOrchestrator {
         name: "muse-mcp-client",
         version: "1.0.0"
       }, {
-        capabilities: {
-          tools: {}
-        }
+        capabilities: {}
       });
 
       await this.client.connect(this.transport);

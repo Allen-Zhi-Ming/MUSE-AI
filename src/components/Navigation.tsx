@@ -398,8 +398,32 @@ export function ProjGrid({ state, dispatch, isMobile }: any) {
   );
 }
 
-export function StudioRightPanel({ state, dispatch }: any) {
+export function StudioRightPanel({ state, dispatch, collapsed = false, onToggle }: any) {
   const TONES = ["活潑", "自信", "溫暖", "專業", "幽默", "理性"];
+  const toggleButton = (label: string, expand: boolean) => (
+    <button
+      type="button"
+      onClick={onToggle}
+      title={label}
+      aria-label={label}
+      style={{ width: 26, height: 26, borderRadius: 7, border: "0.5px solid " + T.border, background: T.bgCard, color: T.textMid, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}
+    >
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="18" height="18" rx="2" />
+        <path d="M15 3v18" />
+        <path d={expand ? "m11 9 3 3-3 3" : "m13 9-3 3 3 3"} />
+      </svg>
+    </button>
+  );
+
+  if (collapsed) {
+    return (
+      <aside aria-label="右側設定已收合" style={{ width: 36, background: "#F8F6F2", borderLeft: "0.5px solid " + T.border, display: "flex", alignItems: "flex-start", justifyContent: "center", paddingTop: 8, flexShrink: 0 }}>
+        {toggleButton("展開右側設定", true)}
+      </aside>
+    );
+  }
+
   if (state.shareCardMsg) {
     const msg = state.shareCardMsg;
     const CARD_THEMES = [{ bg: "#FEF3C7", tc: "#3D2E1A" }, { bg: "#EEEDFE", tc: "#3C3489" }, { bg: "#E1F5EE", tc: "#085041" }, { bg: "#3D2E1A", tc: "#C5A059" }];
@@ -409,6 +433,7 @@ export function StudioRightPanel({ state, dispatch }: any) {
           <span style={{ fontSize: 11, color: "#D4537E" }}>✦ 分享卡片</span>
           <div style={{ flex: 1 }} />
           <button onClick={() => dispatch({ type: "SET_SHARE_CARD", msg: null })} style={{ border: "0.5px solid " + T.border, borderRadius: 5, background: T.bgCard, cursor: "pointer", fontSize: 11, color: T.textDim, padding: "1px 6px" }}>返回</button>
+          {toggleButton("收合右側設定", false)}
         </div>
         <div style={{ flex: 1, padding: 9, display: "flex", flexDirection: "column", gap: 8 }}>
           <div style={{ borderRadius: 10, padding: 14, border: "0.5px solid " + T.border, background: state.cardBg, minHeight: 160, display: "flex", flexDirection: "column", justifyContent: "space-between" } as any}>
@@ -423,7 +448,7 @@ export function StudioRightPanel({ state, dispatch }: any) {
   }
   return (
     <div style={{ width: 220, background: "#F8F6F2", borderLeft: "0.5px solid " + T.border, display: "flex", flexDirection: "column", flexShrink: 0 }}>
-      <div style={{ padding: "8px 11px", background: T.bgCard, borderBottom: "0.5px solid " + T.border, fontSize: 11, fontWeight: 500, color: T.textMid }}>語調設定</div>
+      <div style={{ padding: "8px 11px", background: T.bgCard, borderBottom: "0.5px solid " + T.border, fontSize: 11, fontWeight: 500, color: T.textMid, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}><span>語調設定</span>{toggleButton("收合右側設定", false)}</div>
       <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
           {TONES.map(tone => { const on = state.brandTones.includes(tone); return (<div key={tone} onClick={() => dispatch({ type: "TOGGLE_BRAND_TONE", tone })} style={{ padding: "3px 9px", borderRadius: 20, fontSize: 11, cursor: "pointer", background: on ? "#FBEAF0" : T.bgCard, color: on ? "#993556" : T.textMid, border: on ? "0.5px solid #F4C0D1" : "0.5px solid " + T.border }}>{tone}</div>); })}
@@ -444,17 +469,49 @@ export function StudioRightPanel({ state, dispatch }: any) {
   );
 }
 
-export function JournalRightPanel() {
+interface JournalRightPanelProps {
+  collapsed?: boolean;
+  onToggle?: () => void;
+}
+
+export function JournalRightPanel({ collapsed = false, onToggle }: JournalRightPanelProps) {
   const DAYS = ["一", "二", "三", "四", "五", "六", "日"];
+  const toggleButton = (label: string, expand: boolean) => (
+    <button
+      type="button"
+      onClick={onToggle}
+      title={label}
+      aria-label={label}
+      style={{ width: 26, height: 26, borderRadius: 7, border: "0.5px solid " + T.border, background: T.bgCard, color: T.textMid, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}
+    >
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="18" height="18" rx="2" />
+        <path d="M15 3v18" />
+        <path d={expand ? "m11 9 3 3-3 3" : "m13 9-3 3 3 3"} />
+      </svg>
+    </button>
+  );
+
+  if (collapsed) {
+    return (
+      <aside aria-label="週回顧已收合" style={{ width: 36, background: "#F8F6F2", borderLeft: "0.5px solid " + T.border, display: "flex", alignItems: "flex-start", justifyContent: "center", paddingTop: 8, flexShrink: 0 }}>
+        {toggleButton("展開週回顧", true)}
+      </aside>
+    );
+  }
+
   return (
-    <div style={{ width: 196, background: "#F8F6F2", borderLeft: "0.5px solid " + T.border, display: "flex", flexDirection: "column", flexShrink: 0 }}>
-      <div style={{ padding: "8px 11px", background: T.bgCard, borderBottom: "0.5px solid " + T.border, fontSize: 11, fontWeight: 500, color: T.textMid }}>週回顧</div>
+    <aside aria-label="週回顧" style={{ width: 196, background: "#F8F6F2", borderLeft: "0.5px solid " + T.border, display: "flex", flexDirection: "column", flexShrink: 0 }}>
+      <div style={{ padding: "8px 11px", background: T.bgCard, borderBottom: "0.5px solid " + T.border, fontSize: 11, fontWeight: 500, color: T.textMid, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <span>週回顧</span>
+        {toggleButton("收合週回顧", false)}
+      </div>
       <div style={{ flex: 1, padding: 9 }}>
         <div style={{ display: "flex", gap: 3 }}>
           {DAYS.map(d => <div key={d} style={{ flex: 1, height: 34, borderRadius: 6, background: "#EEEDFE", display: "flex", alignItems: "center", justifyContent: "center", border: "0.5px solid " + T.borderLight, fontSize: 9 } as any}>{d}</div>)}
         </div>
       </div>
-    </div>
+    </aside>
   );
 }
 

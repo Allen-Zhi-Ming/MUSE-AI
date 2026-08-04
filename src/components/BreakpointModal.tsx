@@ -39,9 +39,8 @@ export function BreakpointModal({ toolName, args, onAllow, onDeny }: BreakpointM
             width: 48, height: 48, 
             background: "#FEE2E2", 
             borderRadius: "50%", 
-            display: "flex", alignItems: "center", justifyGround: "center",
-            flexShrink: 0,
-            justifyContent: "center"
+            display: "flex", alignItems: "center", justifyContent: "center",
+            flexShrink: 0
           }}>
             <AlertTriangle size={24} color="#EF4444" />
           </div>

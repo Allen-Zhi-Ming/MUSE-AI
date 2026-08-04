@@ -1,11 +1,9 @@
 import { ipcMain, dialog, BrowserWindow } from 'electron';
 import fs from 'fs/promises';
-import xlsx from "xlsx";
+import * as xlsx from "xlsx";
 import { Document, Packer, Paragraph, TextRun, HeadingLevel } from "docx";
 import PDFDocument from "pdfkit";
-import * as pdfParseModule from "pdf-parse";
-
-const pdfParse = (pdfParseModule as any).default || pdfParseModule;
+import { PDFParse } from "pdf-parse";
 
 export function registerFileHandlers(win: BrowserWindow | null) {
   // --- File Upload / Parsing ---
@@ -14,19 +12,29 @@ export function registerFileHandlers(win: BrowserWindow | null) {
       const buffer = Buffer.from(fileData.buffer);
       let parsedText = "";
 
-      if (fileData.type === "application/pdf" || fileData.name.endsWith(".pdf")) {
-        const pdfData = await pdfParse(buffer);
-        parsedText = pdfData.text;
+      const normalizedName = fileData.name.toLowerCase();
+
+      if (fileData.type === "application/pdf" || normalizedName.endsWith(".pdf")) {
+        const parser = new PDFParse({ data: buffer });
+        try {
+          const pdfData = await parser.getText();
+          parsedText = pdfData.text;
+        } finally {
+          await parser.destroy();
+        }
       } else if (
         fileData.type === "text/plain" ||
         fileData.type === "text/markdown" ||
-        fileData.name.endsWith(".txt") ||
-        fileData.name.endsWith(".md") ||
-        fileData.name.endsWith(".json")
+        fileData.type === "text/csv" ||
+        fileData.type === "application/json" ||
+        normalizedName.endsWith(".txt") ||
+        normalizedName.endsWith(".md") ||
+        normalizedName.endsWith(".csv") ||
+        normalizedName.endsWith(".json")
       ) {
         parsedText = buffer.toString("utf-8");
       } else {
-        throw new Error("Unsupported file type. Please upload PDF, TXT, or MD.");
+        throw new Error("Unsupported file type. Please upload PDF, TXT, MD, CSV, or JSON.");
       }
 
       if (parsedText.length > 100000) {

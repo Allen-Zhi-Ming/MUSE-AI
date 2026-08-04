@@ -36,7 +36,6 @@ const AiPersonaView = React.lazy(() => import("./components/Views").then(m => ({
 const BrandHubView = React.lazy(() => import("./components/Views").then(m => ({ default: m.BrandHubView })));
 
 import { OmniBar } from "./windows/OmniBar";
-import { SystemHUD } from "./components/SystemHUD";
 import { ChainOfThought } from "./components/ChainOfThought";
 import { BreakpointModal } from "./components/BreakpointModal";
 
@@ -69,6 +68,8 @@ export default function App() {
   const state = useAppStore();
   const dispatch = useAppStore(s => s.dispatch);
   const [isMobileFrame, setIsMobileFrame] = useState(false);
+  const [isStudioRightPanelCollapsed, setIsStudioRightPanelCollapsed] = useState(false);
+  const [isJournalRightPanelCollapsed, setIsJournalRightPanelCollapsed] = useState(false);
   const [showMobileProjRP, setShowMobileProjRP] = useState(false);
   const [activeUacRequest, setActiveUacRequest] = useState<{ id: string; toolName: string; args: any } | null>(null);
 
@@ -144,6 +145,18 @@ export default function App() {
       localStorage.removeItem("muse_last_claimed_date");
     }
   }, [lastClaimedDate]);
+
+  useEffect(() => {
+    const resetPremiumState = () => {
+      setUserTier("free");
+      setCredits(1300);
+      setBillingPeriod("monthly");
+      setLastClaimedDate(null);
+      setShowProModal(false);
+    };
+    window.addEventListener("muse_reset_complete", resetPremiumState);
+    return () => window.removeEventListener("muse_reset_complete", resetPremiumState);
+  }, []);
 
   useEffect(() => {
     if (state.enabledSkills) {
@@ -245,6 +258,28 @@ export default function App() {
   }, [state.activeNotification, dispatch]);
 
   const isMobile = isMobileFrame || windowWidth <= 768;
+  const showRightPanelToggle = ["workspace", "chat", "studio", "journal"].includes(state.navView);
+  const rightPanelExpanded = state.navView === "studio"
+    ? !isStudioRightPanelCollapsed
+    : state.navView === "journal"
+      ? !isJournalRightPanelCollapsed
+      : state.pvOpen;
+  const rightPanelLabel = state.navView === "studio"
+    ? "右側設定"
+    : state.navView === "journal"
+      ? "週回顧"
+      : "預覽面板";
+  const toggleRightPanel = () => {
+    if (state.navView === "studio") {
+      setIsStudioRightPanelCollapsed((collapsed) => !collapsed);
+      return;
+    }
+    if (state.navView === "journal") {
+      setIsJournalRightPanelCollapsed((collapsed) => !collapsed);
+      return;
+    }
+    dispatch({ type: "TOGGLE_PV" });
+  };
 
   const isOmniBar = window.location.hash === '#/omnibar';
   if (isOmniBar) {
@@ -410,13 +445,18 @@ export default function App() {
     if (state.navView === "studio") return (
       <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
         <StudioView state={state} dispatch={dispatch} send={send} genImg={genImg} isMobile={isMobile} />
-        {!isMobile && <StudioRightPanel state={state} dispatch={dispatch} />}
+        {!isMobile && <StudioRightPanel state={state} dispatch={dispatch} collapsed={isStudioRightPanelCollapsed} onToggle={() => setIsStudioRightPanelCollapsed((collapsed) => !collapsed)} />}
       </div>
     );
     if (state.navView === "journal") return (
       <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
         <JournalView state={state} dispatch={dispatch} send={send} isMobile={isMobile} />
-        {!isMobile && <JournalRightPanel />}
+        {!isMobile && (
+          <JournalRightPanel
+            collapsed={isJournalRightPanelCollapsed}
+            onToggle={() => setIsJournalRightPanelCollapsed((collapsed) => !collapsed)}
+          />
+        )}
       </div>
     );
     if (state.navView === "market") return (
@@ -969,10 +1009,7 @@ export default function App() {
         />
       )}
 
-      {/* 🛡️ System HUD for MCP/Status */}
-      <div className="no-drag">
-        <SystemHUD />
-      </div>      {/* 🛑 Breakpoint Modal */}
+      {/* 🛑 Breakpoint Modal */}
       {activeUacRequest && (
         <div className="no-drag">
           <BreakpointModal 
@@ -1011,8 +1048,10 @@ export default function App() {
           userTier={userTier} 
           credits={credits} 
           setShowProModal={setShowProModal} 
-          isMobileFrame={isMobileFrame} 
-          setIsMobileFrame={setIsMobileFrame} 
+          showRightPanelToggle={showRightPanelToggle}
+          rightPanelExpanded={rightPanelExpanded}
+          rightPanelLabel={rightPanelLabel}
+          onToggleRightPanel={toggleRightPanel}
           theme={T} 
         />
       }

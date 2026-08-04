@@ -1,5 +1,5 @@
 import React from "react";
-import { ProjRP } from ".";
+import { ProjRP } from "../Navigation";
 
 interface ProjectsDrawerProps {
   state: any;

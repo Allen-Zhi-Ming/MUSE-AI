@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { Zap, Shield, FileText, Smartphone, Network, Languages, PenTool, LayoutTemplate, History } from 'lucide-react';
+import { Zap, Shield, FileText, Smartphone, Network, Globe2, ChevronDown, PenTool, LayoutTemplate, History } from 'lucide-react';
 import { T } from '../constants'; // For theme colors if needed, though we will use Tailwind mostly for structure and inline styles for exact Morandi colors.
 
 interface MarketingPageProps {
@@ -12,6 +12,8 @@ interface MarketingPageProps {
 const translations = {
   zh: {
     navTitle: "MUSE AI",
+    homeNav: "Musedini首頁",
+    featuresNav: "核心特色",
     loginBtn: "開啟工作區",
     tagline: "高奢智慧寫作與個人企劃案沙盒",
     heroTitlePart1: "重塑靈感，",
@@ -63,6 +65,8 @@ const translations = {
   },
   en: {
     navTitle: "MUSE AI",
+    homeNav: "Home",
+    featuresNav: "Features",
     loginBtn: "Launch Workspace",
     tagline: "Premium Smart Writing & Personal Project Sandbox",
     heroTitlePart1: "Reshape Inspiration,",
@@ -114,6 +118,8 @@ const translations = {
   },
   ja: {
     navTitle: "MUSE AI",
+    homeNav: "ホーム",
+    featuresNav: "主な機能",
     loginBtn: "ワークスペースを開く",
     tagline: "高級なスマート執筆＆個人プロジェクトサンドボックス",
     heroTitlePart1: "インスピレーションを再構築し、",
@@ -165,6 +171,8 @@ const translations = {
   },
   ko: {
     navTitle: "MUSE AI",
+    homeNav: "홈",
+    featuresNav: "핵심 기능",
     loginBtn: "워크스페이스 열기",
     tagline: "프리미엄 스마트 글쓰기 및 개인 프로젝트 샌드박스",
     heroTitlePart1: "영감을 재구성하고,",
@@ -225,50 +233,91 @@ const iconMap: Record<string, React.ReactNode> = {
   LayoutTemplate: <LayoutTemplate className="w-6 h-6" />
 };
 
+const localeOptions = [
+  { value: 'zh', label: '繁體中文' },
+  { value: 'en', label: 'English' },
+  { value: 'ja', label: '日本語' },
+  { value: 'ko', label: '한국어' }
+] as const;
+
 const MarketingPage = ({ onLoginClick, locale, onLocaleChange }: MarketingPageProps) => {
   const t = translations[locale] || translations['en'];
+  const localeLabel = { zh: '繁中', en: 'EN', ja: '日本語', ko: '한국어' }[locale];
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isLocaleMenuOpen, setIsLocaleMenuOpen] = useState(false);
+
+  const selectLocale = (nextLocale: MarketingPageProps['locale']) => {
+    onLocaleChange(nextLocale);
+    setIsLocaleMenuOpen(false);
+  };
 
   return (
-    <div className="h-[100dvh] w-full text-white font-sans overflow-y-auto overflow-x-hidden bg-[#0a0a0a] relative selection:bg-[#C5A059]/30 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+    <div id="top" className="h-[100dvh] w-full text-white font-sans overflow-y-auto overflow-x-hidden bg-[#0a0a0a] relative selection:bg-[#C5A059]/30 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
       {/* Background Effects */}
       <div className="absolute top-[-20%] left-[-10%] w-[500px] h-[500px] rounded-full bg-[#C5A059]/10 blur-[120px] pointer-events-none" />
       <div className="absolute top-[40%] right-[-10%] w-[400px] h-[400px] rounded-full bg-blue-500/5 blur-[120px] pointer-events-none" />
       
       {/* Navbar */}
-      <nav className="fixed top-0 left-0 w-full z-50 px-6 py-4 flex justify-between items-center bg-black/40 backdrop-blur-md border-b border-white/5">
-        <div className="flex items-center gap-3">
-          <img src="/m-logo.png" alt="M" className="w-10 h-10 object-contain drop-shadow-[0_0_10px_rgba(197,160,89,0.5)]" onError={(e) => { e.currentTarget.style.display='none'; e.currentTarget.nextElementSibling!.style.display='flex'; }} />
-          <div className="hidden w-10 h-10 rounded-2xl items-center justify-center font-bold text-white shadow-lg bg-gradient-to-br from-[#E8A33E] to-[#BFA366] text-xl border border-white/20" style={{ display: 'none' }}>M</div>
-          <span className="font-bold text-xl tracking-wider text-white" style={{ fontFamily: "'Cinzel', serif", fontWeight: 700 }}>{t.navTitle}</span>
-        </div>
-        <div className="flex items-center gap-4">
-          <div className="relative group cursor-pointer flex items-center gap-2 text-white/80 hover:text-white transition-colors bg-[#1a1a1a] px-4 py-2 rounded-full border border-white/10 hover:border-white/20">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" className="w-4 h-4" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="m5 8 6 6" />
-              <path d="m4 14 6-6 2-3" />
-              <path d="M2 5h12" />
-              <path d="M7 2h1" />
-              <path d="m22 22-5-10-5 10" />
-              <path d="M14 18h6" />
-            </svg>
-            <select 
-              value={locale}
-              onChange={(e) => onLocaleChange(e.target.value as any)}
-              className="appearance-none bg-transparent outline-none cursor-pointer text-sm font-medium pr-2 [&>option]:bg-[#1a1a1a]"
-            >
-              <option value="zh">繁體中文</option>
-              <option value="en">English</option>
-              <option value="ja">日本語</option>
-              <option value="ko">한국어</option>
-            </select>
+      <nav className="fixed top-0 left-0 z-50 w-full border-b border-white/5 bg-[#090909]/80 px-4 py-3 backdrop-blur-xl min-[880px]:px-8 min-[880px]:py-0" aria-label="主要導覽">
+        <div className="flex items-center justify-between min-[880px]:hidden">
+          <a href="#top" className="flex items-center gap-2.5" aria-label="MUSE AI 首頁">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2C48D]/25 bg-gradient-to-br from-[#21170b] via-[#8D5B18] to-[#E2C48D] shadow-[0_8px_22px_rgba(197,160,89,0.18)]">
+              <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+                <path d="M5 17V7l4 6 3-5 3 5 4-6v10" fill="none" stroke="white" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M5 19h14" stroke="#F3D99F" strokeWidth="1.1" strokeLinecap="round" />
+              </svg>
+            </div>
+            <span className="text-[15px] font-semibold tracking-[0.16em] text-white" style={{ fontFamily: "'Inter', sans-serif" }}>MUSE<span className="ml-1 text-[#E2C48D]">AI</span></span>
+          </a>
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <button type="button" onClick={() => { setIsLocaleMenuOpen((open) => !open); setIsMenuOpen(false); }} aria-label="選擇介面語言" aria-expanded={isLocaleMenuOpen} aria-controls="muse-locale-navigation-mobile" className="flex h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.035] px-2.5 text-white/70 transition-colors hover:border-[#E2C48D]/35 hover:text-[#F3D99F]">
+                <Globe2 className="h-4 w-4" aria-hidden="true" /><span className="text-[11px] font-semibold">{localeLabel}</span><ChevronDown className={`h-3 w-3 text-white/45 transition-transform ${isLocaleMenuOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </button>
+              {isLocaleMenuOpen && (
+                <div id="muse-locale-navigation-mobile" className="absolute right-0 top-[calc(100%+8px)] z-[60] min-w-36 rounded-2xl border border-[#E2C48D]/25 bg-[#100f0c]/95 p-2 shadow-[0_20px_48px_rgba(0,0,0,0.48)] backdrop-blur-xl" role="menu" aria-label="選擇介面語言">
+                  {localeOptions.map((option) => <button key={option.value} type="button" role="menuitemradio" aria-checked={locale === option.value} onClick={() => selectLocale(option.value)} className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors ${locale === option.value ? 'bg-[#E2C48D]/15 text-[#F3D99F]' : 'text-white/75 hover:bg-[#E2C48D]/10 hover:text-[#F3D99F]'}`}><span>{option.label}</span>{locale === option.value && <span aria-hidden="true">✓</span>}</button>)}
+                </div>
+              )}
+            </div>
+            <button onClick={() => { setIsMenuOpen((open) => !open); setIsLocaleMenuOpen(false); }} aria-label={isMenuOpen ? '關閉導覽選單' : '開啟導覽選單'} aria-expanded={isMenuOpen} aria-controls="muse-navigation" className="group flex h-9 w-9 items-center justify-center rounded-full border border-[#E2C48D]/55 bg-[#100e0a] text-[#E2C48D] shadow-[0_8px_20px_rgba(0,0,0,0.32)] transition-all duration-300 hover:border-[#F3D99F] hover:bg-[#1b160d]">
+              <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" /></svg>
+            </button>
           </div>
-          <button 
-            onClick={onLoginClick}
-            className="px-6 py-2 rounded-full font-bold text-sm shadow-[0_0_15px_rgba(232,163,62,0.4)] hover:shadow-[0_0_25px_rgba(232,163,62,0.6)] transition-all transform hover:-translate-y-0.5 text-[#3D2E1A] bg-gradient-to-r from-[#F0C27B] to-[#E8A33E]"
-          >
-            {t.loginBtn}
-          </button>
         </div>
+
+        <div className="hidden h-[76px] items-center justify-between min-[880px]:flex">
+          <a href="#top" className="group flex w-fit items-center gap-3" aria-label="MUSE AI 首頁">
+            <div className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl border border-[#E2C48D]/30 bg-gradient-to-br from-[#18120b] via-[#8D5B18] to-[#E2C48D] shadow-[0_10px_28px_rgba(197,160,89,0.2)] transition-transform duration-300 group-hover:-translate-y-0.5">
+              <div className="absolute inset-x-1 top-1 h-px bg-white/35" />
+              <svg viewBox="0 0 24 24" className="relative h-5 w-5" aria-hidden="true"><path d="M5 17V7l4 6 3-5 3 5 4-6v10" fill="none" stroke="white" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" /><path d="M5 19h14" stroke="#F3D99F" strokeWidth="1.1" strokeLinecap="round" /></svg>
+            </div>
+            <span className="flex flex-col leading-none"><span className="text-[17px] font-semibold tracking-[0.2em] text-white" style={{ fontFamily: "'Inter', sans-serif" }}>MUSE<span className="ml-1 text-[#E2C48D]">AI</span></span><span className="mt-1.5 text-[9px] font-semibold tracking-[0.24em] text-white/35">CREATIVE INTELLIGENCE</span></span>
+          </a>
+          <div className="flex items-center justify-end gap-3">
+            <div className="relative">
+              <button type="button" onClick={() => { setIsLocaleMenuOpen((open) => !open); setIsMenuOpen(false); }} aria-label="選擇介面語言" aria-expanded={isLocaleMenuOpen} aria-controls="muse-locale-navigation-desktop" className="flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.035] px-3 text-white/70 transition-colors hover:border-[#E2C48D]/35 hover:text-[#F3D99F]">
+                <Globe2 className="h-4 w-4" aria-hidden="true" /><span className="text-xs font-semibold tracking-wide">{localeLabel}</span><ChevronDown className={`h-3.5 w-3.5 text-white/45 transition-transform ${isLocaleMenuOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+              </button>
+              {isLocaleMenuOpen && (
+                <div id="muse-locale-navigation-desktop" className="absolute right-0 top-[calc(100%+8px)] z-[60] min-w-40 rounded-2xl border border-[#E2C48D]/25 bg-[#100f0c]/95 p-2 shadow-[0_20px_48px_rgba(0,0,0,0.48)] backdrop-blur-xl" role="menu" aria-label="選擇介面語言">
+                  {localeOptions.map((option) => <button key={option.value} type="button" role="menuitemradio" aria-checked={locale === option.value} onClick={() => selectLocale(option.value)} className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors ${locale === option.value ? 'bg-[#E2C48D]/15 text-[#F3D99F]' : 'text-white/75 hover:bg-[#E2C48D]/10 hover:text-[#F3D99F]'}`}><span>{option.label}</span>{locale === option.value && <span aria-hidden="true">✓</span>}</button>)}
+                </div>
+              )}
+            </div>
+            <button onClick={() => { setIsMenuOpen((open) => !open); setIsLocaleMenuOpen(false); }} aria-label={isMenuOpen ? '關閉導覽選單' : '開啟導覽選單'} aria-expanded={isMenuOpen} aria-controls="muse-navigation" className="group flex h-10 w-10 items-center justify-center rounded-full border border-[#E2C48D]/55 bg-[#100e0a] text-[#E2C48D] shadow-[0_8px_20px_rgba(0,0,0,0.32)] transition-all duration-300 hover:border-[#F3D99F] hover:bg-[#1b160d]">
+              <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" /></svg>
+            </button>
+          </div>
+        </div>
+
+        {isMenuOpen && (
+          <div id="muse-navigation" className="absolute right-4 top-[calc(100%+8px)] w-52 rounded-2xl border border-[#E2C48D]/25 bg-[#100f0c]/95 p-2 shadow-[0_20px_48px_rgba(0,0,0,0.48)] backdrop-blur-xl min-[880px]:right-8" role="menu">
+            <a href="https://musedini.com/" target="_blank" rel="noopener noreferrer" onClick={() => setIsMenuOpen(false)} className="block rounded-xl px-3 py-2.5 text-sm font-medium text-white/75 transition-colors hover:bg-[#E2C48D]/10 hover:text-[#F3D99F]" role="menuitem">{t.homeNav}</a>
+            <a href="#features" onClick={() => setIsMenuOpen(false)} className="block rounded-xl px-3 py-2.5 text-sm font-medium text-white/75 transition-colors hover:bg-[#E2C48D]/10 hover:text-[#F3D99F]" role="menuitem">{t.featuresNav}</a>
+            <button onClick={() => { setIsMenuOpen(false); onLoginClick(); }} className="mt-1 flex w-full items-center justify-between rounded-xl bg-[#E2C48D] px-3 py-2.5 text-left text-sm font-bold text-[#19140b] transition-colors hover:bg-[#F3D99F]" role="menuitem">{t.loginBtn}<span aria-hidden="true">↗</span></button>
+          </div>
+        )}
       </nav>
 
       {/* Hero Section */}

@@ -5,8 +5,10 @@ interface DesktopTopbarProps {
   userTier: string;
   credits: number;
   setShowProModal: (v: boolean) => void;
-  isMobileFrame: boolean;
-  setIsMobileFrame: (v: boolean) => void;
+  showRightPanelToggle?: boolean;
+  rightPanelExpanded?: boolean;
+  rightPanelLabel?: string;
+  onToggleRightPanel?: () => void;
   theme: any;
 }
 
@@ -15,8 +17,10 @@ export function DesktopTopbar({
   userTier, 
   credits, 
   setShowProModal, 
-  isMobileFrame, 
-  setIsMobileFrame, 
+  showRightPanelToggle = false,
+  rightPanelExpanded = false,
+  rightPanelLabel = "右側面板",
+  onToggleRightPanel,
   theme: T 
 }: DesktopTopbarProps) {
   return (
@@ -94,54 +98,41 @@ export function DesktopTopbar({
         </span>
       </div>
 
-      {/* Mobile Viewport Toggle Button */}
-      <button 
-        className="no-drag"
-        onClick={() => {
-          const nextFrame = !isMobileFrame;
-          setIsMobileFrame(nextFrame);
-          // Open sidebar by default when toggling back to desktop, close in mobile
-          dispatch({ type: "SET_SB_OPEN", open: !nextFrame });
-          if (nextFrame) {
-            dispatch({ type: "SET_PV_OPEN", open: false });
-            (window as any).museAPI?.windowAction('resize', { width: 450, height: 850, center: true });
-          } else {
-            (window as any).museAPI?.windowAction('resize', { width: 1200, height: 800, center: true });
-          }
-        }}
-        title={isMobileFrame ? "切換至電腦版" : "切換至手機模擬版"}
-        style={{
-          width: 30,
-          height: 30,
-          borderRadius: "50%",
-          border: `1px solid ${isMobileFrame ? T.gold : T.border}`,
-          background: isMobileFrame ? "#FFFBEB" : "#fff",
-          color: isMobileFrame ? T.goldDark : T.textGhost,
-          cursor: "pointer",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          boxShadow: isMobileFrame ? "0 1px 3px rgba(138,110,62,0.1)" : "none",
-          transition: "all 0.15s ease",
-          outline: "none",
-          padding: 0
-        }}
-      >
-        {isMobileFrame ? (
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
-            <line x1="8" y1="21" x2="16" y2="21" />
-            <line x1="12" y1="17" x2="12" y2="21" />
-          </svg>
-        ) : (
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="5" y="2" width="14" height="20" rx="2.5" ry="2.5" />
-            <line x1="12" y1="18" x2="12.01" y2="18" />
-          </svg>
-        )}
-      </button>
-
-      <div style={{ width: 1, height: 20, background: "rgba(0,0,0,0.1)", margin: "0 8px" }} />
+      {showRightPanelToggle && (
+        <>
+          <button
+            type="button"
+            className="no-drag"
+            onClick={onToggleRightPanel}
+            aria-label={rightPanelExpanded ? `收合${rightPanelLabel}` : `展開${rightPanelLabel}`}
+            aria-expanded={rightPanelExpanded}
+            title={rightPanelExpanded ? `收合${rightPanelLabel}` : `展開${rightPanelLabel}`}
+            style={{
+              width: 30,
+              height: 30,
+              borderRadius: "50%",
+              border: `1px solid ${rightPanelExpanded ? T.gold : T.border}`,
+              background: rightPanelExpanded ? "#FFFBEB" : "#fff",
+              color: rightPanelExpanded ? T.goldDark : T.textGhost,
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              boxShadow: rightPanelExpanded ? "0 1px 3px rgba(138,110,62,0.1)" : "none",
+              transition: "all 0.15s ease",
+              outline: "none",
+              padding: 0
+            }}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <path d="M15 3v18" />
+              <path d={rightPanelExpanded ? "m13 9-3 3 3 3" : "m11 9 3 3-3 3"} />
+            </svg>
+          </button>
+          <div style={{ width: 1, height: 20, background: "rgba(0,0,0,0.1)", margin: "0 8px" }} />
+        </>
+      )}
 
       {/* Windows Controls */}
       <div className="no-drag" style={{ display: "flex", alignItems: "center", gap: 6 }}>

@@ -10,6 +10,7 @@ process.env.VITE_PUBLIC = app.isPackaged ? process.env.DIST : path.join(process.
 
 let win: BrowserWindow | null;
 let omniWin: BrowserWindow | null;
+let isQuitting = false;
 const VITE_DEV_SERVER_URL = process.env['VITE_DEV_SERVER_URL'];
 
 function createOmniWindow() {
@@ -63,7 +64,7 @@ function createWindow() {
 
   win.on('close', (event) => {
     // Only really close if the app is quitting
-    if (!app.locals?.isQuiting) {
+    if (!isQuitting) {
       event.preventDefault();
       win?.hide();
     }
@@ -88,8 +89,7 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', () => {
-  if (!app.locals) app.locals = {};
-  app.locals.isQuiting = true;
+  isQuitting = true;
   cleanupHotkeys();
 });
 

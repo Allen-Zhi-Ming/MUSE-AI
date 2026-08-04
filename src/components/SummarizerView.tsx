@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { T } from "../constants";
 import { Btn, Md } from "./Common";
+import { createLocalSandboxSummary, isLocalSandboxRuntime } from "../utils/localAi";
 
 export function SummarizerView({ state, dispatch }: any) {
   const [sourceType, setSourceType] = useState<"custom" | "brief" | "chat">("custom");
@@ -17,6 +18,7 @@ export function SummarizerView({ state, dispatch }: any) {
   const [taskProjId, setTaskProjId] = useState("");
   const [taskPriority, setTaskPriority] = useState<"low" | "medium" | "high">("medium");
   const [showScheduleForm, setShowScheduleForm] = useState(false);
+  const isLocalSandbox = isLocalSandboxRuntime();
 
   // Extract text based on selection
   const getSelectedText = () => {
@@ -49,8 +51,11 @@ export function SummarizerView({ state, dispatch }: any) {
     setResult(null);
 
     try {
-      if (!window.museAPI) throw new Error("IPC not available");
-      const data = await window.museAPI.ai.summarize({ content: textToSummarize });
+      const data = isLocalSandbox
+        ? createLocalSandboxSummary(textToSummarize)
+        : window.museAPI
+          ? await window.museAPI.ai.summarize({ content: textToSummarize })
+          : (() => { throw new Error("網頁版尚未設定安全的摘要 Gateway；請使用桌面版或部署伺服器端摘要服務。"); })();
       setResult(data);
     } catch (err: any) {
       console.error(err);
@@ -107,7 +112,7 @@ export function SummarizerView({ state, dispatch }: any) {
           <div style={{ width: 36, height: 36, borderRadius: 10, background: T.goldLight, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18 }}>📋</div>
           <div>
             <h1 style={{ fontSize: 18, fontWeight: 700, color: T.text, margin: 0, fontFamily: "var(--font-sans)", letterSpacing: "-0.01em" }}>AI 內容總結器</h1>
-            <p style={{ fontSize: 11, color: T.textGhost, margin: "2px 0 0" }}>使用 Gemini 3.5 智慧模型，萃取長文、專案簡報與對話紀錄的精要和行動指南。</p>
+            <p style={{ fontSize: 11, color: T.textGhost, margin: "2px 0 0" }}>{isLocalSandbox ? "本機離線摘要草稿：不會傳送內容或假裝成雲端模型結果。" : "使用桌面版 AI 服務，萃取長文、專案簡報與對話紀錄的精要和行動指南。"}</p>
           </div>
         </div>
       </div>
@@ -287,7 +292,7 @@ export function SummarizerView({ state, dispatch }: any) {
                 disabled={loading || !selectedTextVal.trim()}
                 style={{ padding: "10px 24px", borderRadius: 10, fontWeight: 600, fontSize: 13 }}
               >
-                {loading ? "⚡ 正在智能化萃取分析中..." : "✦ 開始 AI 萃取總結"}
+                {loading ? (isLocalSandbox ? "⚡ 正在整理本機摘要草稿..." : "⚡ 正在智能化萃取分析中...") : (isLocalSandbox ? "✦ 產生本機摘要草稿" : "✦ 開始 AI 萃取總結")}
               </Btn>
             </div>
           </div>
@@ -299,7 +304,7 @@ export function SummarizerView({ state, dispatch }: any) {
             <div style={{ display: "flex", flexDirection: "column", gap: 14, alignItems: "center", padding: "40px 0" }}>
               <span style={{ fontSize: 36, animation: "bounce 2s infinite" }}>🧠</span>
               <div style={{ fontWeight: 600, fontSize: 14, color: T.textMid }}>
-                Gemini 3.5 正在閱讀整篇上下文資訊...
+                {isLocalSandbox ? "正在整理本機文字內容..." : "桌面版 AI 正在閱讀整篇上下文資訊..."}
               </div>
               <div style={{ fontSize: 11, color: T.textGhost }}>
                 正在理解架構並生成摘要、核心 Insights 與行動清單...

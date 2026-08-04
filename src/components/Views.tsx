@@ -3,6 +3,31 @@ import { Eye, EyeOff } from "lucide-react";
 import { T, MODES, STUDIO_SYS, JOURNAL_SYS, COMM_SCENARIOS, INSPI_SYS, GROWTH_SYS, HABIT_SYS, MARKET_SYS, MEMORY_SYS, MARKET_TEMPLATES } from "../constants";
 import { Md, Btn, SkeletonLoader } from "./Common";
 import { analytics } from "../utils/analytics";
+import { isLocalSandboxRuntime } from "../utils/localAi";
+import { getAssetProjectFiles, isSvgMarkup, normalizeProjectFilePath } from "../utils/projectFiles";
+
+const svgDataUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+const isImageDataUrl = (value: unknown): value is string => typeof value === "string" && /^data:image\//i.test(value);
+const BACKUP_FORMAT = "muse-ai-backup";
+const BACKUP_VERSION = 1;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
+const getValidatedBackupState = (value: unknown): Record<string, unknown> => {
+  if (!isRecord(value)) throw new Error("備份檔必須是 JSON 物件。");
+  if (value.format && value.format !== BACKUP_FORMAT) throw new Error("這不是 Muse AI 的備份檔。");
+  if (value.format === BACKUP_FORMAT && value.version !== BACKUP_VERSION) {
+    throw new Error(`不支援的備份版本：${String(value.version)}。`);
+  }
+
+  const candidate = value.format === BACKUP_FORMAT ? value.state : value;
+  if (!isRecord(candidate)) throw new Error("備份檔缺少狀態內容。");
+  if (!Array.isArray(candidate.projects) || !Array.isArray(candidate.tasks) || !Array.isArray(candidate.genThreads) || !isRecord(candidate.messages)) {
+    throw new Error("備份檔結構不完整，請選擇由 Muse AI 匯出的 JSON 檔。 ");
+  }
+  return candidate;
+};
 
 function extractFilenameFromCode(code: string): { filename: string | null; cleanedCode: string } {
   if (!code) return { filename: null, cleanedCode: code };
@@ -23,8 +48,7 @@ function extractFilenameFromCode(code: string): { filename: string | null; clean
     
     let match = line.match(bracketRegex);
     if (match && match[1]) {
-      const parts = match[1].split("/");
-      const filename = parts[parts.length - 1];
+      const filename = normalizeProjectFilePath(match[1]);
       const remainingLines = [...lines];
       remainingLines.splice(i, 1);
       return { filename, cleanedCode: remainingLines.join("\n").trim() };
@@ -32,8 +56,7 @@ function extractFilenameFromCode(code: string): { filename: string | null; clean
     
     match = line.match(commentRegex);
     if (match && match[1]) {
-      const parts = match[1].split("/");
-      const filename = parts[parts.length - 1];
+      const filename = normalizeProjectFilePath(match[1]);
       const remainingLines = [...lines];
       remainingLines.splice(i, 1);
       return { filename, cleanedCode: remainingLines.join("\n").trim() };
@@ -66,7 +89,7 @@ function parseMessageContent(text: string) {
     
     if (!filename) {
       const precedingText = text.slice(0, match.index);
-      const fileRegex = /(?:file|filename|建立|寫入|建立檔案|為|寫在|名稱為|叫|檔案|名叫)\s*[:：`"']?([a-zA-Z0-9_\-\.]+\.[a-zA-Z0-9]+)[`"']?|([a-zA-Z0-9_\-\.]+\.(?:jsx|tsx|js|css|html|json|svg|md))/gi;
+      const fileRegex = /(?:file|filename|建立|寫入|建立檔案|為|寫在|名稱為|叫|檔案|名叫)\s*[:：`"']?([a-zA-Z0-9_\-\.\/]+\.[a-zA-Z0-9]+)[`"']?|([a-zA-Z0-9_\-\.\/]+\.(?:jsx|tsx|js|css|html|json|svg|md))/gi;
       let filenameMatch = null;
       let lastMatch = null;
       while ((filenameMatch = fileRegex.exec(precedingText)) !== null) {
@@ -74,7 +97,7 @@ function parseMessageContent(text: string) {
       }
       
       if (lastMatch) {
-        filename = lastMatch[1] || lastMatch[2];
+        filename = normalizeProjectFilePath(lastMatch[1] || lastMatch[2]);
       }
     }
     
@@ -141,11 +164,11 @@ function parseMessageContent(text: string) {
 }
 
 function buildPreviewSrcDoc(filename: string, code: string, files: Record<string, string>) {
-  const cssContent = files["style.css"] || "";
+  const cssContent = files["src/styles.css"] || files["src/style.css"] || files["styles.css"] || files["style.css"] || "";
   const htmlContent = files["index.html"] || "";
   const fileNames = Object.keys(files);
   
-  const reactFiles = fileNames.filter(name => name.endsWith(".jsx") || name.endsWith(".tsx") || name.toLowerCase() === "app.js");
+  const reactFiles = fileNames.filter(name => name.endsWith(".jsx") || name.endsWith(".tsx") || name.toLowerCase() === "app.js" || name.toLowerCase().endsWith("/app.js"));
   
   // 智慧排序：確保入口檔案（如 main.jsx, index.jsx 或包含 ReactDOM / createRoot 的檔案）排在最後，
   // 讓所有其他組件（如 App.jsx）先宣告定義，避免執行時發生 "ReferenceError: App is not defined" 等未定義錯誤。
@@ -859,11 +882,11 @@ export function StudioView({ state, dispatch, send, genImg }: any) {
   useEffect(() => { botRef.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs.length, state.streaming]);
 
   return (
-    <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", background: "#FAF9F5" }}>
+    <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", overflow: "hidden", background: "#FAF9F5" }}>
 
 
       {/* Main Dual Column Dashboard Container */}
-      <div style={{ flex: 1, display: "flex", flexDirection: "row", overflow: "hidden" }}>
+      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "row", overflow: "hidden" }}>
         
         {/* LEFT COLUMN: Parameters & Interactive Input Form */}
         <div style={{ width: 350, borderRight: `0.5px solid ${T.border}`, background: "#fff", display: "flex", flexDirection: "column", flexShrink: 0, overflowY: "auto", padding: "16px 20px", gap: 18, scrollbarWidth: "none" as any }}>
@@ -1169,7 +1192,7 @@ export function StudioView({ state, dispatch, send, genImg }: any) {
         </div>
 
         {/* RIGHT COLUMN: Results Display & Automatic Templates Layout Center */}
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", overflowY: "auto", padding: "20px 24px", gap: 20 }}>
+        <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", overflowY: "auto", padding: "20px 24px", gap: 20 }}>
           
           {/* Image carousel / Pinned Image Gallery (100% Keeping original features as in Image 2) */}
           {(state.generatedImages.length > 0 || state.generatingImage) && (
@@ -4049,7 +4072,7 @@ export function MyMuseView({ state, dispatch, isMobile }: any) {
           }}>
             <span style={{ fontSize: 32 }}>🎀</span>
             <div style={{ fontSize: 12, fontWeight: 600, color: T.textMid }}>目前尚無成品</div>
-            <div style={{ fontSize: 10, lineHeight: 1.5 }}>快在右側預覽面板中點擊「🚀 推送成品」將你的精美設計珍藏於此！</div>
+            <div style={{ fontSize: 10, lineHeight: 1.5 }}>快在右側預覽面板中點擊「🎀 儲存至 My Muse」將成品珍藏於此！</div>
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: isMobile ? "240px" : "calc(100vh - 220px)", overflowY: "auto", paddingRight: 4 }}>
@@ -4097,10 +4120,11 @@ export function MyMuseView({ state, dispatch, isMobile }: any) {
                     padding: 2,
                     flexShrink: 0
                   }}>
-                    <div 
-                      style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}
-                      dangerouslySetInnerHTML={{ __html: asset.content }} 
-                    />
+                    {isSvgMarkup(asset.content) ? (
+                      <img src={svgDataUrl(asset.content)} alt={`${asset.name} SVG 預覽`} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+                    ) : (
+                      <span style={{ color: T.goldDark, fontSize: 20 }}>⌘</span>
+                    )}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 11, fontWeight: 700, color: T.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -4197,10 +4221,11 @@ export function MyMuseView({ state, dispatch, isMobile }: any) {
               onMouseEnter={e => e.currentTarget.style.transform = "scale(1.02) rotate(0.5deg)"}
               onMouseLeave={e => e.currentTarget.style.transform = "none"}
               >
-                <div 
-                  style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}
-                  dangerouslySetInnerHTML={{ __html: activeAsset.content }} 
-                />
+                {isSvgMarkup(activeAsset.content) ? (
+                  <img src={svgDataUrl(activeAsset.content)} alt={`${activeAsset.name} SVG 預覽`} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+                ) : (
+                  <span style={{ color: T.goldDark, fontSize: 34 }}>⌘</span>
+                )}
               </div>
             </div>
 
@@ -4309,12 +4334,11 @@ export function MyMuseWorkspaceView({ state, dispatch, isMobile }: any) {
         return;
       }
       const zip = new JSZip();
-      const files = asset.files || {};
-      zip.file("index.html", files["index.html"] || "");
-      zip.file("style.css", files["style.css"] || "");
-      zip.file("muse-vector.svg", files["muse-vector.svg"] || asset.content || "");
-      zip.file("app.js", files["app.js"] || "");
-      zip.file("README.md", files["README.md"] || "");
+      const files = getAssetProjectFiles(asset);
+      Object.entries(files).forEach(([rawPath, content]) => {
+        const path = normalizeProjectFilePath(rawPath);
+        if (path) zip.file(path, content);
+      });
       
       const zipBlob = await zip.generateAsync({ type: "blob" });
       const url = URL.createObjectURL(zipBlob);
@@ -4330,13 +4354,9 @@ export function MyMuseWorkspaceView({ state, dispatch, isMobile }: any) {
     }
   };
 
-  const assetFiles = activeAsset?.files || {
-    "muse-vector.svg": activeAsset?.content || "",
-    "index.html": `<!DOCTYPE html><html><body>${activeAsset?.name || "Muse Artwork"}</body></html>`,
-    "style.css": `body { background: #faf6f0; }`,
-    "app.js": `console.log("Loaded");`,
-    "README.md": `# ${activeAsset?.name || "Muse Artwork"}`
-  };
+  const assetFiles = getAssetProjectFiles(activeAsset);
+  const svgPreview = assetFiles["muse-vector.svg"] || (isSvgMarkup(activeAsset?.content) ? activeAsset.content : "");
+  const selectedAssetFile = assetFiles[selectedFile] ? selectedFile : (Object.keys(assetFiles)[0] || "");
 
   return (
     <div style={{ flex: 1, display: "flex", overflow: "hidden", flexDirection: isMobile ? "column" : "row" }}>
@@ -4363,7 +4383,7 @@ export function MyMuseWorkspaceView({ state, dispatch, isMobile }: any) {
             }}>
               <span style={{ fontSize: 32 }}>🎀</span>
               <div style={{ fontSize: 12, fontWeight: 600, color: T.textMid }}>目前尚無成品</div>
-              <div style={{ fontSize: 10, lineHeight: 1.5 }}>快在右側預覽面板中點擊「🚀 推送成品」將你的精美設計珍藏於此！</div>
+              <div style={{ fontSize: 10, lineHeight: 1.5 }}>快在右側預覽面板中點擊「🎀 儲存至 My Muse」將成品珍藏於此！</div>
             </div>
           ) : (
             (state.myMuseAssets || []).map((asset: any) => {
@@ -4456,17 +4476,20 @@ export function MyMuseWorkspaceView({ state, dispatch, isMobile }: any) {
                       padding: 2,
                       flexShrink: 0
                     }}>
-                      <div 
-                        style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}
-                        dangerouslySetInnerHTML={{ __html: asset.content }} 
-                      />
+                      {isSvgMarkup(asset.content) ? (
+                        <img src={svgDataUrl(asset.content)} alt="SVG 成品縮圖" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+                      ) : isImageDataUrl(asset.content) ? (
+                        <img src={asset.content} alt="圖片成品縮圖" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      ) : (
+                        <span style={{ color: T.goldDark, fontWeight: 800, fontSize: 16 }}>{asset.type === "code" ? "⌘" : "🎀"}</span>
+                      )}
                     </div>
                     <div style={{ flex: 1, minWidth: 0, paddingRight: 20 }}>
                       <div style={{ fontSize: 12, fontWeight: 700, color: T.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {asset.name}
                       </div>
                       <div style={{ fontSize: 9, color: T.textGhost, marginTop: 1 }}>
-                        {asset.ts} 推送
+                      {asset.ts} 儲存
                       </div>
                     </div>
                     {/* Pencil Edit Icon Button */}
@@ -4526,13 +4549,13 @@ export function MyMuseWorkspaceView({ state, dispatch, isMobile }: any) {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <div>
                 <h1 style={{ fontSize: 18, fontWeight: 800, color: T.text, margin: 0 }}>{activeAsset.name}</h1>
-                <p style={{ fontSize: 11, color: T.textGhost, margin: "4px 0 0" }}>向量格式 (SVG Vector Art) · 尊榮收藏於成品庫</p>
+                <p style={{ fontSize: 11, color: T.textGhost, margin: "4px 0 0" }}>{svgPreview ? "向量格式 (SVG Vector Art)" : activeAsset.type === "code" ? "程式企劃案 (Project Files)" : "圖片成品 (Image Asset)"} · 尊榮收藏於成品庫</p>
               </div>
               <div style={{ display: "flex", gap: 10 }}>
                 <button 
                   onClick={() => {
-                    navigator.clipboard.writeText(activeAsset.content);
-                    alert("📋 已成功複製該成品的 SVG 代碼！");
+                    navigator.clipboard.writeText(assetFiles[selectedAssetFile] || activeAsset.content || "");
+                    alert(`📋 已複製 ${selectedAssetFile || "成品"} 的內容！`);
                   }}
                   style={{
                     padding: "7px 14px",
@@ -4552,7 +4575,7 @@ export function MyMuseWorkspaceView({ state, dispatch, isMobile }: any) {
                   onMouseEnter={e => e.currentTarget.style.background = "#FAF9F6"}
                   onMouseLeave={e => e.currentTarget.style.background = "#fff"}
                 >
-                  <span>📋</span> 複製 SVG
+                  <span>📋</span> 複製檔案
                 </button>
                 <button 
                   onClick={() => handleExportZip(activeAsset)}
@@ -4612,10 +4635,13 @@ export function MyMuseWorkspaceView({ state, dispatch, isMobile }: any) {
               onMouseEnter={e => e.currentTarget.style.transform = "scale(1.03) rotate(0.8deg)"}
               onMouseLeave={e => e.currentTarget.style.transform = "none"}
               >
-                <div 
-                  style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}
-                  dangerouslySetInnerHTML={{ __html: activeAsset.content }} 
-                />
+                {svgPreview ? (
+                  <img src={svgDataUrl(svgPreview)} alt={`${activeAsset.name} SVG 預覽`} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+                ) : isImageDataUrl(activeAsset.content) ? (
+                  <img src={activeAsset.content} alt={`${activeAsset.name} 圖片預覽`} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+                ) : (
+                  <div style={{ textAlign: "center", color: T.goldDark }}><div style={{ fontSize: 38 }}>⌘</div><div style={{ fontSize: 11, fontWeight: 700, marginTop: 8 }}>程式企劃案檔案</div></div>
+                )}
               </div>
             </div>
 
@@ -4691,7 +4717,13 @@ export function MyMuseWorkspaceView({ state, dispatch, isMobile }: any) {
           
           {/* Top mini Preview */}
           <div style={{ height: 160, borderBottom: `0.5px solid ${T.border}`, display: "flex", alignItems: "center", justifyContent: "center", background: "#fff", padding: 10, boxSizing: "border-box", flexShrink: 0 }}>
-            <div style={{ width: 120, height: 120 }} dangerouslySetInnerHTML={{ __html: assetFiles["muse-vector.svg"] }} />
+            {svgPreview ? (
+              <img src={svgDataUrl(svgPreview)} alt="SVG 預覽" style={{ width: 120, height: 120, objectFit: "contain" }} />
+            ) : isImageDataUrl(activeAsset.content) ? (
+              <img src={activeAsset.content} alt="圖片預覽" style={{ width: 120, height: 120, objectFit: "contain" }} />
+            ) : (
+              <span style={{ fontSize: 28, color: T.goldDark }}>⌘</span>
+            )}
           </div>
 
           {/* File Tree List */}
@@ -4699,7 +4731,7 @@ export function MyMuseWorkspaceView({ state, dispatch, isMobile }: any) {
             <div style={{ fontSize: 9, fontWeight: 700, color: T.textGhost, letterSpacing: 0.5, marginBottom: 6 }}>PROJECT FILES</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
               {Object.keys(assetFiles).map(fileName => {
-                const isSel = selectedFile === fileName;
+                const isSel = selectedAssetFile === fileName;
                 return (
                   <div
                     key={fileName}
@@ -4728,11 +4760,11 @@ export function MyMuseWorkspaceView({ state, dispatch, isMobile }: any) {
           {/* Code Viewer */}
           <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
             <div style={{ padding: "6px 12px", background: "rgba(0,0,0,0.02)", borderBottom: `0.5px solid ${T.borderLight}`, display: "flex", justifyContent: "space-between", alignItems: "center", flexShrink: 0 }}>
-              <span style={{ fontSize: 9, fontWeight: 700, color: T.textGhost, letterSpacing: 0.5 }}>CODE VIEWER (${selectedFile})</span>
+              <span style={{ fontSize: 9, fontWeight: 700, color: T.textGhost, letterSpacing: 0.5 }}>CODE VIEWER (${selectedAssetFile})</span>
               <button 
                 onClick={() => {
-                  navigator.clipboard.writeText(assetFiles[selectedFile] || "");
-                  alert(`📋 已複製 ${selectedFile} 的原始代碼！`);
+                  navigator.clipboard.writeText(assetFiles[selectedAssetFile] || "");
+                  alert(`📋 已複製 ${selectedAssetFile} 的原始代碼！`);
                 }}
                 style={{ fontSize: 9, background: "none", border: "none", cursor: "pointer", color: T.goldDark, fontWeight: 600 }}
               >
@@ -4749,7 +4781,7 @@ export function MyMuseWorkspaceView({ state, dispatch, isMobile }: any) {
                 wordBreak: "break-all",
                 lineHeight: 1.5 
               }}>
-                {assetFiles[selectedFile] || ""}
+                {assetFiles[selectedAssetFile] || ""}
               </pre>
             </div>
           </div>
@@ -4770,6 +4802,8 @@ export function SettingsView({ state, dispatch, isMobile, setShowLegalModal }: a
   const [baseUrlInput, setBaseUrlInput] = useState("https://api.deepseek.com");
   const [connectProvider, setConnectProvider] = useState("DeepSeek");
   const [showSkillsModal, setShowSkillsModal] = useState(false);
+  const isBrowserRuntime = !window.museAPI;
+  const isLocalSandbox = isLocalSandboxRuntime();
 
   const SKILLS_LIST = [
     { key: "similarweb", name: "SimilarWeb 流量分析", icon: "📊", desc: "自動為競品分析、流量查詢、市場研究等話題注入專業 SimilarWeb 表格數據格式與 LTV/CAC 商業指標建議。" },
@@ -4797,7 +4831,13 @@ export function SettingsView({ state, dispatch, isMobile, setShowLegalModal }: a
 
   // Export Data
   const handleExportData = () => {
-    const dataStr = JSON.stringify(state, null, 2);
+    const backup = {
+      format: BACKUP_FORMAT,
+      version: BACKUP_VERSION,
+      exportedAt: new Date().toISOString(),
+      state
+    };
+    const dataStr = JSON.stringify(backup, null, 2);
     const blob = new Blob([dataStr], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -4814,17 +4854,19 @@ export function SettingsView({ state, dispatch, isMobile, setShowLegalModal }: a
   const handleImportData = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      alert("❌ 備份檔不可超過 10MB。");
+      e.target.value = "";
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
         const parsed = JSON.parse(event.target?.result as string);
-        if (parsed && typeof parsed === "object") {
-          dispatch({ type: "IMPORT_ALL_DATA", data: parsed });
-          triggerToast("📥 備份數據匯入成功，已恢復所有企劃案與對話！");
-        } else {
-          alert("❌ 格式錯誤：非合法的 JSON 備份檔案");
-        }
+        const backupState = getValidatedBackupState(parsed);
+        dispatch({ type: "IMPORT_ALL_DATA", data: backupState });
+        triggerToast("📥 備份數據匯入成功，已恢復所有企劃案與對話！");
       } catch (err: any) {
         alert("❌ 讀取檔案失敗：" + err.message);
       }
@@ -4835,10 +4877,19 @@ export function SettingsView({ state, dispatch, isMobile, setShowLegalModal }: a
 
   // Reset State
   const handleResetState = () => {
+    [
+      "muse_hide_welcome",
+      "muse_user_profile",
+      "muse_ai_assistant",
+      "muse_enabled_skills",
+      "muse_user_session",
+      "muse_user_tier",
+      "muse_user_credits",
+      "muse_last_claimed_date"
+    ].forEach(key => localStorage.removeItem(key));
     dispatch({ type: "RESET_STATE" });
-    localStorage.removeItem("muse_hide_welcome");
-    localStorage.removeItem("muse_user_profile");
     window.dispatchEvent(new Event("muse_welcome_changed"));
+    window.dispatchEvent(new Event("muse_reset_complete"));
     setShowResetConfirm(false);
     triggerToast("🔄 系統已重設為出廠預設狀態！");
   };
@@ -4986,20 +5037,21 @@ export function SettingsView({ state, dispatch, isMobile, setShowLegalModal }: a
           {/* Model selection */}
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <label style={{ fontSize: 11.5, fontWeight: 700, color: T.textMid }}>預設智慧 AI 模型</label>
+              <label style={{ fontSize: 11.5, fontWeight: 700, color: T.textMid }}>{isBrowserRuntime ? "AI 執行模式" : "預設智慧 AI 模型"}</label>
               
               {/* Gemini 旁邊的小開關 (切換啟用自訂外部擴充模型，兩者互斥避免衝突) */}
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <span style={{ fontSize: 10, color: state.enableCustomModels ? T.textGhost : T.goldDark, fontWeight: "bold" }}>Gemini 原生</span>
+                <span style={{ fontSize: 10, color: state.enableCustomModels ? T.textGhost : T.goldDark, fontWeight: "bold" }}>{isBrowserRuntime ? (isLocalSandbox ? "本機沙盒" : "網頁版") : "Gemini 原生"}</span>
                 <div 
-                  onClick={() => dispatch({ type: "SET_ENABLE_CUSTOM_MODELS", val: !state.enableCustomModels })}
+                  onClick={() => { if (!isBrowserRuntime) dispatch({ type: "SET_ENABLE_CUSTOM_MODELS", val: !state.enableCustomModels }); }}
                   style={{
                     width: 32,
                     height: 18,
                     borderRadius: 9,
                     background: state.enableCustomModels ? T.gold : "#E1D7D4",
                     position: "relative",
-                    cursor: "pointer",
+                    cursor: isBrowserRuntime ? "not-allowed" : "pointer",
+                    opacity: isBrowserRuntime ? 0.55 : 1,
                     transition: "background 0.2s"
                   }}
                 >
@@ -5016,13 +5068,14 @@ export function SettingsView({ state, dispatch, isMobile, setShowLegalModal }: a
                     }}
                   />
                 </div>
-                <span style={{ fontSize: 10, color: state.enableCustomModels ? T.goldDark : T.textGhost, fontWeight: "bold" }}>自訂外部</span>
+                <span style={{ fontSize: 10, color: state.enableCustomModels ? T.goldDark : T.textGhost, fontWeight: "bold" }}>{isBrowserRuntime ? "未連線" : "自訂外部"}</span>
               </div>
             </div>
 
             <select 
-              value={state.apiModel || (state.enableCustomModels ? (state.customModels?.[0]?.name || "") : "gemini-2.5-flash")}
+              value={isBrowserRuntime ? "browser-runtime" : (state.apiModel || (state.enableCustomModels ? (state.customModels?.[0]?.name || "") : "gemini-2.5-flash"))}
               onChange={e => dispatch({ type: "SET_API_MODEL", val: e.target.value })}
+              disabled={isBrowserRuntime}
               style={{
                 width: "100%",
                 padding: "8px 12px",
@@ -5033,10 +5086,13 @@ export function SettingsView({ state, dispatch, isMobile, setShowLegalModal }: a
                 fontSize: 12.5,
                 fontWeight: 600,
                 outline: "none",
-                cursor: "pointer"
+                cursor: isBrowserRuntime ? "not-allowed" : "pointer",
+                opacity: isBrowserRuntime ? 0.72 : 1
               }}
             >
-              {!state.enableCustomModels ? (
+              {isBrowserRuntime ? (
+                <option value="browser-runtime">{isLocalSandbox ? "本機沙盒草稿（未連線雲端模型）" : "網頁版尚未設定安全 AI Gateway"}</option>
+              ) : !state.enableCustomModels ? (
                 <>
                   <option value="gemini-2.5-flash">Gemini 2.5 Flash (快速靈敏，適合日常問答)</option>
                   <option value="gemini-2.5-pro">Gemini 2.5 Pro (強悍推理，適合複雜分析與編程)</option>
@@ -5056,12 +5112,17 @@ export function SettingsView({ state, dispatch, isMobile, setShowLegalModal }: a
                 </>
               )}
             </select>
+            {isBrowserRuntime && (
+              <span style={{ fontSize: 10, color: T.textGhost, lineHeight: 1.45 }}>
+                {isLocalSandbox ? "目前回覆與摘要使用可驗證的本機模擬邏輯；圖片是本機 SVG 視覺草稿。" : "正式網頁版需要伺服器端 AI Gateway，不能把模型金鑰放在瀏覽器。"}
+              </span>
+            )}
           </div>
 
           {/* Chat temperature slider */}
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <label style={{ fontSize: 11.5, fontWeight: 700, color: T.textMid }}>智慧創意溫度 (Temperature)</label>
+            <label style={{ fontSize: 11.5, fontWeight: 700, color: T.textMid }}>{isBrowserRuntime ? "智慧創意溫度（桌面／Gateway 有效）" : "智慧創意溫度 (Temperature)"}</label>
               <span style={{ fontSize: 11, fontWeight: 800, color: T.goldDark, background: T.goldLight, padding: "2px 8px", borderRadius: 10 }}>
                 {state.chatTemperature ?? 0.7}
               </span>
@@ -5073,10 +5134,12 @@ export function SettingsView({ state, dispatch, isMobile, setShowLegalModal }: a
               step="0.1" 
               value={state.chatTemperature ?? 0.7}
               onChange={e => dispatch({ type: "SET_CHAT_TEMP", val: parseFloat(e.target.value) })}
+              disabled={isBrowserRuntime}
               style={{
                 width: "100%",
                 accentColor: T.gold,
-                cursor: "pointer",
+                cursor: isBrowserRuntime ? "not-allowed" : "pointer",
+                opacity: isBrowserRuntime ? 0.55 : 1,
                 margin: "4px 0"
               }}
             />
@@ -5087,7 +5150,7 @@ export function SettingsView({ state, dispatch, isMobile, setShowLegalModal }: a
 
           {/* Custom system prompt override */}
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <label style={{ fontSize: 11.5, fontWeight: 700, color: T.textMid }}>客製化系統人格指令 (Custom Prompt)</label>
+            <label style={{ fontSize: 11.5, fontWeight: 700, color: T.textMid }}>{isBrowserRuntime ? "客製化系統人格指令（桌面／Gateway 有效）" : "客製化系統人格指令 (Custom Prompt)"}</label>
             <textarea 
               value={sysPromptDraft}
               onChange={e => setSysPromptDraft(e.target.value)}
@@ -5108,11 +5171,16 @@ export function SettingsView({ state, dispatch, isMobile, setShowLegalModal }: a
                 boxSizing: "border-box"
               }}
             />
+            {isBrowserRuntime && (
+              <span style={{ fontSize: 10, color: T.textGhost, lineHeight: 1.45 }}>
+                這個設定會保留在備份中；本機沙盒不會假裝已將它套用到雲端模型。
+              </span>
+            )}
             <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 4 }}>
               <button 
                 onClick={() => {
                   dispatch({ type: "SET_CUSTOM_SYS_PROMPT", val: sysPromptDraft.trim() });
-                  triggerToast("✨ 客製化系統人格指令已套用聯動！");
+                  triggerToast(isBrowserRuntime ? "✨ 設定已保存；接上桌面版或安全 Gateway 後才會套用。" : "✨ 客製化系統人格指令已套用聯動！");
                 }}
                 style={{
                   padding: "6px 14px",
@@ -5129,7 +5197,7 @@ export function SettingsView({ state, dispatch, isMobile, setShowLegalModal }: a
                 onMouseEnter={e => e.currentTarget.style.background = T.goldDark}
                 onMouseLeave={e => e.currentTarget.style.background = T.gold}
               >
-                儲存並生效指令
+                {isBrowserRuntime ? "儲存設定" : "儲存並生效指令"}
               </button>
             </div>
           </div>

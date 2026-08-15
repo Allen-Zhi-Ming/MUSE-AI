@@ -52,6 +52,17 @@ const ViewLoader = () => (
   </div>
 );
 
+const WorkspaceGate = () => (
+  <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, background: "#FAF8F5", color: "#3D332A", fontFamily: "Inter, system-ui, sans-serif" }}>
+    <div style={{ width: "100%", maxWidth: 440, padding: 32, borderRadius: 24, background: "#fff", border: "1px solid rgba(197,160,89,0.24)", boxShadow: "0 20px 60px rgba(75,58,42,0.12)", textAlign: "center" }}>
+      <div style={{ marginBottom: 12, color: "#BFA366", fontSize: 12, fontWeight: 700, letterSpacing: "0.18em", textTransform: "uppercase" }}>MUSE AI</div>
+      <h1 style={{ margin: "0 0 12px", fontSize: 24, lineHeight: 1.25 }}>工作區目前為封測入口</h1>
+      <p style={{ margin: "0 0 24px", color: "#8B7D70", fontSize: 14, lineHeight: 1.7 }}>請使用已核准的 Musedini 帳號登入後，再開啟工作區。</p>
+      <a href="/" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", minHeight: 44, padding: "0 22px", borderRadius: 999, background: "#C5A059", color: "#fff", textDecoration: "none", fontWeight: 700, fontSize: 14 }}>返回公開首頁</a>
+    </div>
+  </div>
+);
+
 declare global {
   interface Window {
     activeChatAbortController?: AbortController | null;
@@ -246,6 +257,7 @@ export default function App() {
   const isMobile = isMobileFrame || windowWidth <= 768;
 
   const isOmniBar = window.location.hash === '#/omnibar';
+  const isWorkspaceRoute = window.location.pathname === "/workspace" || window.location.pathname.startsWith("/workspace/");
   if (isOmniBar) {
     return <OmniBar />;
   }
@@ -933,13 +945,17 @@ export default function App() {
     );
   }
 
-  if (!state.user) {
+  if (!isWorkspaceRoute) {
     return (
       <AuthLayout isMobileFrame={isMobileFrame} frameBg="#fff" bottomBarBg={T.bgCard}>
-        <LandingPage />
+        <LandingPage isAuthenticated={Boolean(state.user)} />
         {renderGlobalDeveloperSwitcher()}
       </AuthLayout>
     );
+  }
+
+  if (!state.user) {
+    return <WorkspaceGate />;
   }
 
   const modalsBlock = (

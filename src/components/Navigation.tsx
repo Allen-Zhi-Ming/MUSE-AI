@@ -315,6 +315,7 @@ export function Sidebar({ state, dispatch, isMobile, hubTab = "projects", studio
           onClick={() => {
             dispatch({ type: "LOGOUT" });
             localStorage.removeItem("muse_user_session");
+            window.location.assign("/");
           }}
           style={{
             width: "100%",

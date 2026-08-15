@@ -7,6 +7,7 @@ import type { MuseLocale } from '../lib/musediniLocale';
 interface MarketingPageProps {
   locale: MuseLocale;
   onLocaleChange: (locale: MuseLocale) => void;
+  isAuthenticated?: boolean;
 }
 
 const translations = {
@@ -286,7 +287,7 @@ const iconMap: Record<string, React.ReactNode> = {
   LayoutTemplate: <LayoutTemplate className="w-6 h-6" />
 };
 
-const MarketingPage = ({ locale, onLocaleChange }: MarketingPageProps) => {
+const MarketingPage = ({ locale, onLocaleChange, isAuthenticated = false }: MarketingPageProps) => {
   const t = translations[locale] || translations['en'];
 
   return (
@@ -333,14 +334,23 @@ const MarketingPage = ({ locale, onLocaleChange }: MarketingPageProps) => {
               <option value="ko">한국어</option>
             </select>
           </div>
-          <button 
-            type="button"
-            disabled
-            aria-disabled="true"
-            className="flex-none whitespace-nowrap px-3 sm:px-6 py-2 rounded-full font-bold text-[11px] sm:text-sm text-[#3D2E1A] bg-gradient-to-r from-[#F0C27B] to-[#E8A33E] opacity-75 cursor-not-allowed"
-          >
-            {t.closedBeta}
-          </button>
+          {isAuthenticated ? (
+            <a
+              href="/workspace"
+              className="flex-none whitespace-nowrap px-3 sm:px-6 py-2 rounded-full font-bold text-[11px] sm:text-sm text-[#3D2E1A] bg-gradient-to-r from-[#F0C27B] to-[#E8A33E] transition-opacity hover:opacity-90"
+            >
+              {t.loginBtn}
+            </a>
+          ) : (
+            <button 
+              type="button"
+              disabled
+              aria-disabled="true"
+              className="flex-none whitespace-nowrap px-3 sm:px-6 py-2 rounded-full font-bold text-[11px] sm:text-sm text-[#3D2E1A] bg-gradient-to-r from-[#F0C27B] to-[#E8A33E] opacity-75 cursor-not-allowed"
+            >
+              {t.closedBeta}
+            </button>
+          )}
         </div>
       </nav>
 
@@ -384,14 +394,23 @@ const MarketingPage = ({ locale, onLocaleChange }: MarketingPageProps) => {
           transition={{ duration: 0.6, delay: 0.3 }}
           className="flex flex-col sm:flex-row gap-4"
         >
-          <button 
-            type="button"
-            disabled
-            aria-disabled="true"
-            className="px-8 py-4 rounded-full font-bold text-lg text-[#0a0a0a] bg-gradient-to-r from-[#E2C48D] to-[#C5A059] opacity-75 cursor-not-allowed"
-          >
-            {t.closedBeta}
-          </button>
+          {isAuthenticated ? (
+            <a
+              href="/workspace"
+              className="px-8 py-4 rounded-full font-bold text-lg text-[#0a0a0a] bg-gradient-to-r from-[#E2C48D] to-[#C5A059] transition-opacity hover:opacity-90"
+            >
+              {t.loginBtn}
+            </a>
+          ) : (
+            <button 
+              type="button"
+              disabled
+              aria-disabled="true"
+              className="px-8 py-4 rounded-full font-bold text-lg text-[#0a0a0a] bg-gradient-to-r from-[#E2C48D] to-[#C5A059] opacity-75 cursor-not-allowed"
+            >
+              {t.closedBeta}
+            </button>
+          )}
           <a href="#features" className="px-8 py-4 rounded-full font-medium text-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-all text-white backdrop-blur-sm">
             {t.learnMoreBtn}
           </a>
@@ -488,14 +507,23 @@ const MarketingPage = ({ locale, onLocaleChange }: MarketingPageProps) => {
             <p className="text-lg text-white/60 mb-10 max-w-2xl mx-auto relative z-10 font-light">
               {t.ctaDesc}
             </p>
-            <button 
-              type="button"
-              disabled
-              aria-disabled="true"
-              className="relative z-10 px-10 py-4 rounded-full font-bold text-lg text-[#0a0a0a] bg-gradient-to-r from-[#E2C48D] to-[#C5A059] opacity-75 cursor-not-allowed"
-            >
-              {t.closedBeta}
-            </button>
+            {isAuthenticated ? (
+              <a
+                href="/workspace"
+                className="relative z-10 inline-flex px-10 py-4 rounded-full font-bold text-lg text-[#0a0a0a] bg-gradient-to-r from-[#E2C48D] to-[#C5A059] transition-opacity hover:opacity-90"
+              >
+                {t.loginBtn}
+              </a>
+            ) : (
+              <button 
+                type="button"
+                disabled
+                aria-disabled="true"
+                className="relative z-10 px-10 py-4 rounded-full font-bold text-lg text-[#0a0a0a] bg-gradient-to-r from-[#E2C48D] to-[#C5A059] opacity-75 cursor-not-allowed"
+              >
+                {t.closedBeta}
+              </button>
+            )}
           </motion.div>
         </div>
       </section>

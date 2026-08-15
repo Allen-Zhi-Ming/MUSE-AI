@@ -49,7 +49,7 @@ export function LoginScreen({ state, dispatch, setShowLegalModal, isMobile }: an
       sessionStorage.setItem("muse_musedini_sso_attempted", "1");
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: `${window.location.origin}/` }
+        options: { redirectTo: `${window.location.origin}/workspace?sso=1` }
       });
       if (error) throw error;
     } catch (err: any) {
@@ -153,7 +153,7 @@ export function LoginScreen({ state, dispatch, setShowLegalModal, isMobile }: an
             const { error } = await supabase.auth.signInWithOAuth({
               provider: "google",
               options: {
-                redirectTo: `${window.location.origin}/?sso=1`,
+                redirectTo: `${window.location.origin}/workspace?sso=1`,
                 queryParams: { prompt: "none", login_hint: payload.loginHint }
               }
             });

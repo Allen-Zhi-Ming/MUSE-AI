@@ -3588,6 +3588,7 @@ export function ProfileView({ state, dispatch, isMobile }: any) {
                 if (confirm("確定要安全登出當前帳號並返回登入畫面嗎？")) {
                   dispatch({ type: "LOGOUT" }); 
                   localStorage.removeItem("muse_user_session");
+                  window.location.assign("/");
                 } 
               }}
               style={{

@@ -7,7 +7,7 @@ import {
   type MuseLocale,
 } from '../lib/musediniLocale';
 
-export const LandingPage = () => {
+export const LandingPage = ({ isAuthenticated = false }: { isAuthenticated?: boolean }) => {
   const [locale, setLocale] = useState<MuseLocale>(readInitialMuseLocale);
 
   useEffect(() => {
@@ -20,6 +20,7 @@ export const LandingPage = () => {
     <MarketingPage 
       locale={locale} 
       onLocaleChange={setLocale} 
+      isAuthenticated={isAuthenticated}
     />
   );
 };

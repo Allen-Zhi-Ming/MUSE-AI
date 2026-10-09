@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { Zap, Shield, FileText, Smartphone, Network, Languages, PenTool, LayoutTemplate, History } from 'lucide-react';
 import { T } from '../constants'; // For theme colors if needed, though we will use Tailwind mostly for structure and inline styles for exact Morandi colors.
 import type { MuseLocale } from '../lib/musediniLocale';
+import { getWorkspaceHref } from '../lib/appEntry';
 
 interface MarketingPageProps {
   locale: MuseLocale;
@@ -289,6 +290,7 @@ const iconMap: Record<string, React.ReactNode> = {
 
 const MarketingPage = ({ locale, onLocaleChange, isAuthenticated = false }: MarketingPageProps) => {
   const t = translations[locale] || translations['en'];
+  const workspaceHref = getWorkspaceHref(window.location);
 
   return (
     <div className="h-[100dvh] w-full text-white font-sans overflow-y-auto overflow-x-hidden bg-[#0a0a0a] relative selection:bg-[#C5A059]/30 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
@@ -336,7 +338,7 @@ const MarketingPage = ({ locale, onLocaleChange, isAuthenticated = false }: Mark
           </div>
           {isAuthenticated ? (
             <a
-              href="/workspace"
+              href={workspaceHref}
               className="flex-none whitespace-nowrap px-3 sm:px-6 py-2 rounded-full font-bold text-[11px] sm:text-sm text-[#3D2E1A] bg-gradient-to-r from-[#F0C27B] to-[#E8A33E] transition-opacity hover:opacity-90"
             >
               {t.loginBtn}
@@ -396,7 +398,7 @@ const MarketingPage = ({ locale, onLocaleChange, isAuthenticated = false }: Mark
         >
           {isAuthenticated ? (
             <a
-              href="/workspace"
+              href={workspaceHref}
               className="px-8 py-4 rounded-full font-bold text-lg text-[#0a0a0a] bg-gradient-to-r from-[#E2C48D] to-[#C5A059] transition-opacity hover:opacity-90"
             >
               {t.loginBtn}
@@ -509,7 +511,7 @@ const MarketingPage = ({ locale, onLocaleChange, isAuthenticated = false }: Mark
             </p>
             {isAuthenticated ? (
               <a
-                href="/workspace"
+                href={workspaceHref}
                 className="relative z-10 inline-flex px-10 py-4 rounded-full font-bold text-lg text-[#0a0a0a] bg-gradient-to-r from-[#E2C48D] to-[#C5A059] transition-opacity hover:opacity-90"
               >
                 {t.loginBtn}

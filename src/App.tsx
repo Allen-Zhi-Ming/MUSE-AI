@@ -18,6 +18,7 @@ import { ProjectsListDrawer } from "./components/Navigation/ProjectsListDrawer";
 import { CoverBanner } from "./components/Profile/CoverBanner";
 import { NewProjModal, AddFileModal, AddFolderModal, NewThreadModal, ProModal, LegalModal } from "./components/Modals";
 import { useAppStore } from "./store";
+import { requiresWorkspaceSession, resolveAppEntry } from "./lib/appEntry";
 
 // Lazy-loaded views (only loaded when user navigates to them)
 const CalendarView = React.lazy(() => import("./components/CalendarView").then(m => ({ default: m.CalendarView })));
@@ -256,8 +257,10 @@ export default function App() {
 
   const isMobile = isMobileFrame || windowWidth <= 768;
 
-  const isOmniBar = window.location.hash === '#/omnibar';
-  const isWorkspaceRoute = window.location.pathname === "/workspace" || window.location.pathname.startsWith("/workspace/");
+  const appEntry = resolveAppEntry(window.location);
+  const isOmniBar = appEntry === "omnibar";
+  const isWorkspaceRoute = appEntry === "workspace";
+  const workspaceRequiresSession = requiresWorkspaceSession(window.location);
   if (isOmniBar) {
     return <OmniBar />;
   }
@@ -954,7 +957,7 @@ export default function App() {
     );
   }
 
-  if (!state.user) {
+  if (!state.user && workspaceRequiresSession) {
     return <WorkspaceGate />;
   }
 

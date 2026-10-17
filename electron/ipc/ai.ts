@@ -87,7 +87,9 @@ async function executeSearchWeb(query: string) {
     const html = await res.text();
     const $ = cheerio.load(html);
     let results: string[] = [];
-    $('.result__snippet').each((i, el) => results.push($(el).text().trim()));
+    $('.result__snippet').each((_i, el) => {
+      results.push($(el).text().trim());
+    });
     if (results.length === 0) results.push($('body').text().replace(/\s+/g, ' ').substring(0, 2000));
     return "搜尋結果摘要:\n" + results.slice(0, 5).join("\n---\n");
   } catch (err: any) {

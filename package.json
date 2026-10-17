@@ -11,11 +11,13 @@
     "clean": "rm -rf dist dist-electron",
     "lint": "tsc --noEmit",
     "verify:public-beta": "node scripts/verify-public-closed-beta.mjs",
-    "verify:app-entry": "tsx scripts/verify-app-entry.mjs"
+    "verify:app-entry": "tsx scripts/verify-app-entry.mjs",
+    "verify:electron-runtime": "tsx scripts/verify-electron-runtime.mjs"
   },
   "dependencies": {
     "@google/genai": "^1.29.0",
     "@modelcontextprotocol/sdk": "^1.29.0",
+    "@modelcontextprotocol/server-filesystem": "1.0.0",
     "@supabase/supabase-js": "2.57.4",
     "@tailwindcss/vite": "^4.1.14",
     "@types/pdfkit": "^0.17.6",

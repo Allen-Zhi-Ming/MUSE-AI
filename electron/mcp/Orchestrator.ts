@@ -1,5 +1,14 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { getDefaultEnvironment, StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { createRequire } from "node:module";
+import path from "node:path";
+
+const require = createRequire(import.meta.url);
+
+function resolveFilesystemServerEntry() {
+  const packageJson = require.resolve("@modelcontextprotocol/server-filesystem/package.json");
+  return path.join(path.dirname(packageJson), "dist", "index.js");
+}
 
 export class McpOrchestrator {
   private client: Client | null = null;
@@ -11,32 +20,40 @@ export class McpOrchestrator {
 
   public async startDefaultServer(basePath: string) {
     if (this.isConnected) return;
+    let transport: StdioClientTransport | null = null;
     try {
       console.log(`[MCP] Starting default filesystem server at: ${basePath}`);
-      // Use npx to run the filesystem MCP server
-      // Make sure shell is true for npx to work properly on windows
-      this.transport = new StdioClientTransport({
-        command: "npx",
-        args: ["-y", "@modelcontextprotocol/server-filesystem", basePath]
+      transport = new StdioClientTransport({
+        command: process.execPath,
+        args: [resolveFilesystemServerEntry(), basePath],
+        env: {
+          ...getDefaultEnvironment(),
+          ELECTRON_RUN_AS_NODE: "1"
+        }
       });
+      this.transport = transport;
 
       this.client = new Client({
         name: "muse-mcp-client",
         version: "1.0.0"
       }, {
-        capabilities: {
-          tools: {}
-        }
+        capabilities: {}
       });
 
-      await this.client.connect(this.transport);
+      await this.client.connect(transport);
       this.isConnected = true;
       console.log("[MCP] Connected to MCP server");
 
       await this.refreshTools();
     } catch (err) {
       console.error("[MCP] Error starting server:", err);
+      if (transport) {
+        await transport.close().catch(() => undefined);
+      }
+      this.transport = null;
+      this.client = null;
       this.isConnected = false;
+      this.availableTools = [];
     }
   }
 
@@ -69,9 +86,10 @@ export class McpOrchestrator {
   }
 
   public async stop() {
-    if (this.transport) {
-      await this.transport.close();
-      this.transport = null;
+    const transport = this.transport;
+    this.transport = null;
+    if (transport) {
+      await transport.close();
     }
     this.client = null;
     this.isConnected = false;

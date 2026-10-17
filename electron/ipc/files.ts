@@ -1,11 +1,9 @@
 import { ipcMain, dialog, BrowserWindow } from 'electron';
 import fs from 'fs/promises';
-import xlsx from "xlsx";
+import * as xlsx from "xlsx";
 import { Document, Packer, Paragraph, TextRun, HeadingLevel } from "docx";
 import PDFDocument from "pdfkit";
-import * as pdfParseModule from "pdf-parse";
-
-const pdfParse = (pdfParseModule as any).default || pdfParseModule;
+import { PDFParse } from "pdf-parse";
 
 export function registerFileHandlers(win: BrowserWindow | null) {
   // --- File Upload / Parsing ---
@@ -15,8 +13,13 @@ export function registerFileHandlers(win: BrowserWindow | null) {
       let parsedText = "";
 
       if (fileData.type === "application/pdf" || fileData.name.endsWith(".pdf")) {
-        const pdfData = await pdfParse(buffer);
-        parsedText = pdfData.text;
+        const parser = new PDFParse({ data: buffer });
+        try {
+          const pdfData = await parser.getText();
+          parsedText = pdfData.text;
+        } finally {
+          await parser.destroy();
+        }
       } else if (
         fileData.type === "text/plain" ||
         fileData.type === "text/markdown" ||

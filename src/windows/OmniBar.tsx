@@ -15,8 +15,7 @@ export function OmniBar() {
     
     // Listen to focus events from main process (if implemented)
     if (window.ipcRenderer) {
-      window.ipcRenderer.on('focus-omnibar', handleFocus);
-      return () => window.ipcRenderer.off('focus-omnibar', handleFocus);
+      return window.ipcRenderer.on('focus-omnibar', handleFocus);
     }
   }, []);
 

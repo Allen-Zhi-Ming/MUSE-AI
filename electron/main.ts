@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveMcpRoot } from './mcp/runtimeConfig';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -10,6 +11,9 @@ process.env.VITE_PUBLIC = app.isPackaged ? process.env.DIST : path.join(process.
 
 let win: BrowserWindow | null;
 let omniWin: BrowserWindow | null;
+let isQuitting = false;
+let isStoppingForQuit = false;
+let isMcpStopped = false;
 const VITE_DEV_SERVER_URL = process.env['VITE_DEV_SERVER_URL'];
 
 function createOmniWindow() {
@@ -63,7 +67,7 @@ function createWindow() {
 
   win.on('close', (event) => {
     // Only really close if the app is quitting
-    if (!app.locals?.isQuiting) {
+    if (!isQuitting) {
       event.preventDefault();
       win?.hide();
     }
@@ -87,10 +91,21 @@ app.on('window-all-closed', () => {
   }
 });
 
-app.on('before-quit', () => {
-  if (!app.locals) app.locals = {};
-  app.locals.isQuiting = true;
+app.on('before-quit', (event) => {
+  isQuitting = true;
+  if (isMcpStopped || isStoppingForQuit) return;
+
+  event.preventDefault();
+  isStoppingForQuit = true;
   cleanupHotkeys();
+  void (async () => {
+    try {
+      await mcpOrchestrator.stop();
+    } finally {
+      isMcpStopped = true;
+      app.quit();
+    }
+  })();
 });
 
 app.on('activate', () => {
@@ -101,15 +116,23 @@ app.on('activate', () => {
 
 import { mcpOrchestrator } from './mcp/Orchestrator';
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   createWindow();
   createOmniWindow();
   setupIpcHandlers(win);
   initTray(win);
   initHotkeys(omniWin);
-  
-  // Start the MCP local filesystem server for AI Agent
-  mcpOrchestrator.startDefaultServer('c:/');
+
+  try {
+    const mcpRoot = resolveMcpRoot();
+    if (mcpRoot) {
+      await mcpOrchestrator.startDefaultServer(mcpRoot);
+    } else {
+      console.log('[MCP] Disabled. Set MUSE_MCP_ROOT to an explicit non-root directory to enable it.');
+    }
+  } catch (error) {
+    console.error('[MCP] Disabled because MUSE_MCP_ROOT is invalid:', error);
+  }
 });
 
 // Basic IPC handlers

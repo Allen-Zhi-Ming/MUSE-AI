@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { T } from "../constants";
 import { Btn, Md } from "./Common";
+import { StudyDemo } from "./StudyDemo";
 
 export function SummarizerView({ state, dispatch }: any) {
   const [sourceType, setSourceType] = useState<"custom" | "brief" | "chat">("custom");
@@ -114,6 +115,7 @@ export function SummarizerView({ state, dispatch }: any) {
 
       {/* Main panel container */}
       <div style={{ padding: "24px 28px", display: "flex", flexDirection: "column", gap: 24, maxWidth: 1000, margin: "0 auto", width: "100%" }}>
+        <StudyDemo dispatch={dispatch} />
         
         {/* Source selector and input widget */}
         <div style={{ background: "#fff", border: `0.5px solid ${T.border}`, borderRadius: 16, overflow: "hidden", boxShadow: "0 4px 20px rgba(0,0,0,0.02)" }}>

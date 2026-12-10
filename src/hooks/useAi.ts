@@ -430,17 +430,19 @@ export function useSend(state: any, dispatch: any) {
         sysPrompt = MARKET_SYS;
       }
 
-      if (state.customSystemPrompt && state.customSystemPrompt.trim()) {
+      const isJournalMode = state.navView === "journal";
+
+      if (!isJournalMode && state.customSystemPrompt && state.customSystemPrompt.trim()) {
         sysPrompt = `[使用者自訂系統人格指令]\n${state.customSystemPrompt}\n\n[系統人格基礎設定]\n` + sysPrompt;
       }
 
-      if (state.aiAssistant) {
+      if (!isJournalMode && state.aiAssistant) {
         const assistantPrompt = `\n\n[自訂 AI 智慧伴侶設定]\n你的名字是：${state.aiAssistant.name}\n你的星座是：${state.aiAssistant.constellation}（請融合此星座的經典特質在對話中自然表現，如洞察力、溫柔或細膩的直覺）。\n你的個性設定是：${state.aiAssistant.personality}（請在所有回覆中嚴格遵守此性格與風格設定，如溫柔、貼心關懷等。請在回覆中多加主動關懷，配合溫暖的言詞，並在合適處加入溫馨的 Emoji 表情，讓使用者感受到如同真人般的陪伴與體貼）。`;
         sysPrompt = sysPrompt + assistantPrompt;
       }
 
       // 🔮 動態拼接（Inject）已啟用的 6 大專業協作技能指令到 sysPrompt
-      if (state.enabledSkills) {
+      if (!isJournalMode && state.enabledSkills) {
         let skillsPrompt = "";
         Object.entries(state.enabledSkills).forEach(([key, enabled]) => {
           if (enabled && SKILL_PROMPTS[key]) {
@@ -452,8 +454,11 @@ export function useSend(state: any, dispatch: any) {
         }
       }
 
-      // 始終注入極高美學網頁設計與 Emoji 限制規範，確保不論哪種模式生成的代碼均符合高端標準
-      sysPrompt = sysPrompt + "\n\n" + DESIGN_SYSTEM_PROMPT;
+      // Journal is an emotionally focused companion surface. Keep content-design,
+      // custom persona and optional skill prompts out of this mode.
+      if (!isJournalMode) {
+        sysPrompt = sysPrompt + "\n\n" + DESIGN_SYSTEM_PROMPT;
+      }
 
       let payloadMessage = finalUserText;
       if (hasAttachments) {
@@ -507,13 +512,8 @@ export function useSend(state: any, dispatch: any) {
             dispatch({ type: "UPDATE_LAST", tid, content: acc });
           }
         );
-      } else {
+      } else if (window.museAPI) {
         const streamPromise = new Promise<void>((resolve, reject) => {
-          if (!window.museAPI) {
-            reject(new Error("Electron IPC not available"));
-            return;
-          }
-
           unsubData = window.museAPI.ai.onChatStreamData((data: any) => {
             if (data.reqId !== reqId) return;
             if (controller.signal.aborted) return;
@@ -543,6 +543,37 @@ export function useSend(state: any, dispatch: any) {
 
         await streamPromise;
         cleanup();
+      } else {
+        const response = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            message: payloadMessage,
+            history,
+            systemPrompt: sysPrompt,
+            mode: state.navView,
+            mood: state.todayMood,
+            temperature: state.chatTemperature !== undefined ? state.chatTemperature : 0.7
+          })
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => null) as { error?: string } | null;
+          throw new Error(errorData?.error || `網頁 AI API 回應失敗（${response.status}）`);
+        }
+        if (!response.body) throw new Error("網頁 AI API 未回傳內容");
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          acc += decoder.decode(value, { stream: true });
+          dispatch({ type: "UPDATE_LAST", tid, content: acc });
+        }
+        acc += decoder.decode();
+        dispatch({ type: "UPDATE_LAST", tid, content: acc });
       }
       
       autoSaveGeneratedFiles(acc);

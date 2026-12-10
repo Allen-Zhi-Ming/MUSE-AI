@@ -5091,7 +5091,7 @@ export function SettingsView({ state, dispatch, isMobile, setShowLegalModal }: a
               }}
             >
               {isBrowserRuntime ? (
-                <option value="browser-runtime">{isLocalSandbox ? "本機沙盒草稿（未連線雲端模型）" : "網頁版尚未設定安全 AI Gateway"}</option>
+                <option value="browser-runtime">{isLocalSandbox ? "本機沙盒草稿（未連線雲端模型）" : "伺服器 AI Gateway（由部署設定控制）"}</option>
               ) : !state.enableCustomModels ? (
                 <>
                   <option value="gemini-2.5-flash">Gemini 2.5 Flash (快速靈敏，適合日常問答)</option>
@@ -5114,7 +5114,7 @@ export function SettingsView({ state, dispatch, isMobile, setShowLegalModal }: a
             </select>
             {isBrowserRuntime && (
               <span style={{ fontSize: 10, color: T.textGhost, lineHeight: 1.45 }}>
-                {isLocalSandbox ? "目前回覆與摘要使用可驗證的本機模擬邏輯；圖片是本機 SVG 視覺草稿。" : "正式網頁版需要伺服器端 AI Gateway，不能把模型金鑰放在瀏覽器。"}
+                {isLocalSandbox ? "目前回覆與摘要使用可驗證的本機模擬邏輯；圖片是本機 SVG 視覺草稿。" : "正式網頁版透過同源 /api/chat 使用伺服器管理的模型；模型金鑰不會傳到瀏覽器。"}
               </span>
             )}
           </div>
@@ -5204,7 +5204,7 @@ export function SettingsView({ state, dispatch, isMobile, setShowLegalModal }: a
         </div>
 
         {/* Section 1.5: 自訂外部擴充模型管理 (獨立卡片，之後可隨時拆卸拔除，不與原生 AI 介面混雜) */}
-        {state.enableCustomModels && (
+        {state.enableCustomModels && !isBrowserRuntime && (
           <div 
             style={{
               background: "rgba(255, 255, 255, 0.75)",
@@ -6034,7 +6034,7 @@ export function SettingsView({ state, dispatch, isMobile, setShowLegalModal }: a
           </div>
 
           <p style={{ fontSize: 11, color: T.textGhost, lineHeight: 1.5, margin: 0 }}>
-            啟用或停用 Muse AI 的 6 大高階協同技能。已啟用的技能專業指令將自動注入到每次對話的系統 Prompt 中，不論在一般聊天或 Workspace 企劃專案中皆會精準遵守。
+            啟用或停用 Muse AI 的 6 大高階協同技能。已啟用的技能會套用於一般聊天與 Workspace 企劃專案；每日心情日記維持獨立陪伴語境，不注入工作或設計技能。
           </p>
 
           {/* 簡化預覽列 */}
@@ -7162,7 +7162,9 @@ export function BrandHubView({ state, dispatch, isMobile }: any) {
                   </div>
                   <h4 style={{ fontSize: 13.5, color: T.text, margin: 0, fontWeight: 700 }}>2. 金鑰端到端加密</h4>
                   <p style={{ fontSize: 11.5, color: T.textMid, margin: 0, lineHeight: 1.5 }}>
-                    當您在設定中配置個人 API 金鑰（如 OpenAI, Gemini）時，金鑰經過加密後保存在本機，連線直接在裝置與 API 伺服器間進行，Musedini 伺服器絕不中轉。
+                    {!window.museAPI
+                      ? "網頁版的模型金鑰只保存在部署平台的伺服器環境變數；瀏覽器透過同源 AI Gateway 傳送對話，使用者不需也不應在網頁輸入金鑰。"
+                      : "桌面版個人 API 金鑰經加密後保存在本機，連線由桌面應用程式直接送往所選 AI 供應商。"}
                   </p>
                 </div>
 

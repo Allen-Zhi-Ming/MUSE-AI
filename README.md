@@ -14,9 +14,13 @@ https://ai.studio/apps/8257abe6-b224-493e-9889-ece52a4b6964
 
 1. Install dependencies:
    `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
+2. Copy `.env.example` to `.env.local`, select `MUSE_AI_PROVIDER`, and set only that provider's server-side API key.
 3. Run the app:
    `npm run dev`
+
+The localhost browser uses a labelled offline sandbox by default. The Electron app reads `.env.local`; the Vercel web app calls the server-only `/api/chat` Function. Never prefix AI keys with `VITE_` or expose them in browser code.
+
+For Vercel, add `MUSE_AI_PROVIDER`, `MUSE_AI_MODEL`, and the selected provider key in Project Settings → Environment Variables for Preview and Production. A deployment is required after changing environment variables.
 ## Local dev notes
 
 Use a clean install from `package-lock.json`:

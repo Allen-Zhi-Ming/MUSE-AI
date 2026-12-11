@@ -5,6 +5,8 @@ class MemoryStorage {
   data = new Map<string, string>();
   fail = false;
   failAfterWrite = false;
+  get length() { return this.data.size; }
+  key(index: number) { return [...this.data.keys()][index] ?? null; }
   getItem(key: string) { return this.data.get(key) ?? null; }
   setItem(key: string, value: string) {
     if (this.fail) throw new Error('quota exceeded');
@@ -55,6 +57,12 @@ async function run() {
   assert.equal(dispatch({ type: 'ADD_TASK', task }), false);
   assert.equal(storage.getItem(studyOwnerKey(userA)), '{corrupt');
   assert.equal(studyCount(), 0);
+  for (let i = 0; i < 50; i++) storage.data.set(`muse.study-tasks.v1:fixture-${i}`, '{"version":1,"tasks":[]}');
+  const userC = { id: 'fixture-c', provider: 'local', name: 'C', avatar: '', email: '' };
+  dispatch({ type: 'LOGIN_SUCCESS', user: userC });
+  assert.equal(dispatch({ type: 'ADD_TASK', task }), false);
+  assert.equal(storage.getItem(studyOwnerKey(userC)), null);
+  assert.equal(storage.getItem(studyOwnerKey(userA)), '{corrupt');
   console.log('STUDY_TASKS_VERIFY=PASS');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

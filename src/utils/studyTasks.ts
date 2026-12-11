@@ -4,7 +4,9 @@ import type { Task } from '../types';
 export const STUDY_TASK_ID = 'study-demo:photosynthesis:v1';
 const keyPrefix = 'muse.study-tasks.v1:';
 type User = { id: string; provider: string } | null | undefined;
-type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
+type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'key' | 'length'>;
+const MAX_PROFILE_BUCKETS = 50;
+const MAX_RECORD_CHARS = 16_384;
 
 export const isStudyTask = (task: Task) => task.id === STUDY_TASK_ID;
 export const studyOwnerKey = (user: User) => {
@@ -26,8 +28,16 @@ export function readStudyTasks(storage: StorageLike, user: User): Task[] {
 
 export function writeStudyTasks(storage: StorageLike, user: User, tasks: Task[]): void {
   // Refuse to overwrite a corrupt or newer record, including during retry.
+  const key = studyOwnerKey(user);
   readStudyTasks(storage, user);
-  storage.setItem(studyOwnerKey(user), JSON.stringify({ version: 1, tasks: tasks.filter(isStudyTask) }));
+  const value = JSON.stringify({ version: 1, tasks: tasks.filter(isStudyTask) });
+  if (value.length > MAX_RECORD_CHARS) throw new Error('講義任務資料過長');
+  if (storage.getItem(key) === null) {
+    let count = 0;
+    for (let i = 0; i < storage.length; i++) if (storage.key(i)?.startsWith(keyPrefix)) count++;
+    if (count >= MAX_PROFILE_BUCKETS) throw new Error('本機設定檔數量已達上限');
+  }
+  storage.setItem(key, value);
 }
 
 export function replaceStudyTasks(tasks: Task[], owned: Task[]): Task[] {

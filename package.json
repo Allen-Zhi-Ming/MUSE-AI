@@ -3,7 +3,12 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=24.15.0 <25"
+  },
   "overrides": {
+    "node-gyp": "13.2.0",
+    "tar": "8.0.2",
     "express@^4.21.2": {
       "body-parser": "1.20.9"
     }
@@ -11,6 +16,7 @@
   "main": "dist-electron/main.js",
   "scripts": {
     "dev": "vite --port 7636",
+    "prebuild": "node scripts/check-build-node.cjs",
     "build": "vite build && electron-builder",
     "start": "vite preview",
     "clean": "rm -rf dist dist-electron",

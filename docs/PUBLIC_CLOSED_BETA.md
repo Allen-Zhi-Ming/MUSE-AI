@@ -1,5 +1,18 @@
 # MUSE AI public closed-beta gate
 
+## Build toolchain
+
+Use Node.js 24.15.0 or later in the 24.x line for desktop builds; the isolated
+security checks used official Node.js 24.24.0. `npm run build` checks this before
+running Vite or electron-builder. In a shell where that Node version is first on
+`PATH`, run `npm ci`, `npm run lint`, and `npm run build`. This requirement is
+also declared in `package.json`; it does not install or change the system Node.
+The lockfile pins the build-only `node-gyp` and `tar` security overrides. When
+changing those overrides, verify Electron native rebuild and packaging as well
+as the web build; a successful web-only build does not establish compatibility.
+Use `npm ls node-gyp tar --all` to inspect the installed chain and `npm audit`
+plus `npm audit --omit=dev` to distinguish build-tool and runtime findings.
+
 The public product homepage remains visible at `https://museai.musedini.com/`, but unauthenticated visitors cannot open the login screen or workspace while this gate is active.
 
 ## Source of the gate

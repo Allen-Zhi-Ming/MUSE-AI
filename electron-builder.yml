@@ -1,0 +1,5 @@
+extraResources:
+  - from: node_modules/xlsx/LICENSE
+    to: licenses/sheetjs/LICENSE
+  - from: node_modules/@modelcontextprotocol/server-filesystem/LICENSE
+    to: licenses/mcp-filesystem/LICENSE

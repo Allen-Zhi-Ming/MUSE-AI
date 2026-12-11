@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { T } from "../constants";
 import { createLocalSandboxSummary, isLocalSandboxRuntime } from "../utils/localAi";
 import { Btn } from "./Common";
+import { localDateString } from "../utils/calendarDate";
 
 export function CalendarView({ state, dispatch, isMobile }: any) {
   // Theme customization states (with localStorage persistence)
@@ -26,7 +27,7 @@ export function CalendarView({ state, dispatch, isMobile }: any) {
   const [showThemeSettings, setShowThemeSettings] = useState(false);
 
   // Navigation states
-  const [currentDate, setCurrentDate] = useState(new Date(2026, 4, 20)); // Defaults to May 20, 2026
+  const [currentDate, setCurrentDate] = useState(() => new Date());
   const [calendarMode, setCalendarMode] = useState<"month" | "week" | "day">("month");
   
   // Filtering states
@@ -39,7 +40,7 @@ export function CalendarView({ state, dispatch, isMobile }: any) {
   const [editingTask, setEditingTask] = useState<any | null>(null);
   const [taskTitle, setTaskTitle] = useState("");
   const [taskDesc, setTaskDesc] = useState("");
-  const [taskDueDate, setTaskDueDate] = useState("2026-05-20");
+  const [taskDueDate, setTaskDueDate] = useState(() => localDateString(new Date()));
   const [taskProjId, setTaskProjId] = useState("");
   const [taskPriority, setTaskPriority] = useState<"low" | "medium" | "high">("medium");
   const [taskStatus, setTaskStatus] = useState<"todo" | "in_progress" | "done">("todo");
@@ -56,7 +57,7 @@ export function CalendarView({ state, dispatch, isMobile }: any) {
   } | null>(null);
 
   // Task Board Sidebar & Interactive features
-  const [selectedDateStr, setSelectedDateStr] = useState("2026-05-20");
+  const [selectedDateStr, setSelectedDateStr] = useState(() => localDateString(new Date()));
   const [showTaskListSidebar, setShowTaskListSidebar] = useState(true);
   const [sidebarRange, setSidebarRange] = useState<"day" | "week" | "month">("month");
   const [hoveredTask, setHoveredTask] = useState<any | null>(null);
@@ -221,12 +222,7 @@ export function CalendarView({ state, dispatch, isMobile }: any) {
   };
 
   // Date formatting helpers
-  const formatDateString = (date: Date) => {
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, "0");
-    const d = String(date.getDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
-  };
+  const formatDateString = localDateString;
 
   // Filtering matching
   const filteredTasks = state.tasks.filter((t: any) => {
@@ -661,7 +657,7 @@ ${proj ? `關聯企劃案: ${proj.name}\n企劃案背景與說明簡報: ${proj.
         <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gridTemplateRows: "repeat(6, 1fr)", flex: 1 }}>
           {gridDays.map((cell, idx) => {
             const dateStr = formatDateString(cell.date);
-            const isToday = dateStr === "2026-05-20";
+            const isToday = dateStr === localDateString(new Date());
             const dayTasks = filteredTasks.filter((t: any) => t.dueDate === dateStr);
 
             // Calculate progress rates
@@ -887,7 +883,7 @@ ${proj ? `關聯企劃案: ${proj.name}\n企劃案背景與說明簡報: ${proj.
       <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 14, minHeight: 650 }}>
         {weekDaysArray.map((date, idx) => {
           const dateStr = formatDateString(date);
-          const isToday = dateStr === "2026-05-20";
+          const isToday = dateStr === localDateString(new Date());
           const dayTasks = filteredTasks.filter((t: any) => t.dueDate === dateStr);
           
           const totalCount = dayTasks.length;
@@ -2082,7 +2078,7 @@ ${proj ? `關聯企劃案: ${proj.name}\n企劃案背景與說明簡報: ${proj.
               {calendarMode === "day" && `${currentDate.getFullYear()} 年 ${currentDate.getMonth() + 1} 月 ${currentDate.getDate()} 日`}
             </span>
             <Btn style={{ padding: "3px 8px", fontSize: 11 }} onClick={handleNext}>下一頁 ▸</Btn>
-            <Btn style={{ padding: "3px 8px", fontSize: 11, background: "#FAF9F5", border: `0.5px solid ${T.border}` }} onClick={() => setCurrentDate(new Date(2026, 4, 20))}>回到今天</Btn>
+            <Btn style={{ padding: "3px 8px", fontSize: 11, background: "#FAF9F5", border: `0.5px solid ${T.border}` }} onClick={() => { const now = new Date(); setCurrentDate(now); setSelectedDateStr(localDateString(now)); }}>回到今天</Btn>
             
             {/* mock notification trigger button */}
             <button

@@ -8,7 +8,8 @@ const example = '光合作用是植物利用光能，將水和二氧化碳轉化
 export function StudyDemo({ dispatch, state }: { dispatch: (action: any) => boolean; state: any }) {
   const [showResult, setShowResult] = useState(false);
   const [task, setTask] = useState('複習光合作用的原料與產物');
-  const added = state.tasks.some((item: { id: string }) => item.id === STUDY_TASK_ID);
+  const savedTask = state.tasks.find((item: { id: string }) => item.id === STUDY_TASK_ID);
+  const added = Boolean(savedTask);
   const [draft, setDraft] = useState('');
   const [sourceName, setSourceName] = useState('');
   const [importError, setImportError] = useState('');
@@ -70,7 +71,7 @@ export function StudyDemo({ dispatch, state }: { dispatch: (action: any) => bool
       {showResult && <div style={{ display: 'grid', gap: 16, marginTop: 20, color: T.textMid, fontSize: 13, lineHeight: 1.6 }}>
         <div><h3 style={{ color: T.text, fontSize: 14 }}>重點</h3><p>植物利用光能，將水和二氧化碳轉化為葡萄糖，並釋放氧氣。</p><details><summary>查看來源</summary><p>{example}</p></details></div>
         <div><h3 style={{ color: T.text, fontSize: 14 }}>練習題</h3><p>光合作用需要哪些原料？會產生什麼？</p><details><summary>顯示答案</summary><p>需要水和二氧化碳，產生葡萄糖與氧氣。</p></details></div>
-        <div><h3 style={{ color: T.text, fontSize: 14 }}>今日任務</h3><label htmlFor="study-demo-task">編輯任務</label><input id="study-demo-task" value={task} onChange={event => setTask(event.target.value)} disabled={added} style={{ display: 'block', boxSizing: 'border-box', width: '100%', marginTop: 6, padding: 10, border: `1px solid ${T.border}`, borderRadius: 8 }} /><button type="button" onClick={addTask} disabled={added || !task.trim()} style={{ marginTop: 10, padding: '8px 14px', border: `1px solid ${T.goldBorder}`, borderRadius: 8, background: T.goldLight, color: T.goldDark, cursor: 'pointer' }}>{added ? '已加入日曆' : '確認加入日曆'}</button><span role="status">{added ? ' 任務已建立。' : ''}</span></div>
+        <div><h3 style={{ color: T.text, fontSize: 14 }}>今日任務</h3><label htmlFor="study-demo-task">編輯任務</label><input id="study-demo-task" value={savedTask?.title ?? task} onChange={event => setTask(event.target.value)} disabled={added} style={{ display: 'block', boxSizing: 'border-box', width: '100%', marginTop: 6, padding: 10, border: `1px solid ${T.border}`, borderRadius: 8 }} /><button type="button" onClick={addTask} disabled={added || !task.trim()} style={{ marginTop: 10, padding: '8px 14px', border: `1px solid ${T.goldBorder}`, borderRadius: 8, background: T.goldLight, color: T.goldDark, cursor: 'pointer' }}>{added ? '已加入日曆' : '確認加入日曆'}</button><span role="status">{added ? ' 任務已建立。' : ''}</span></div>
       </div>}
     </section>
   );

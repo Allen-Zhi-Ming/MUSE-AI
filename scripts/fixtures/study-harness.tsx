@@ -16,4 +16,6 @@ function Fixture() {
     <p data-testid="fixture-task-count">測試任務數：{state.tasks.filter(task => task.id === STUDY_TASK_ID).length}</p>
   </main>;
 }
-createRoot(document.getElementById('root')!).render(<Fixture />);
+const root = createRoot(document.getElementById('root')!);
+root.render(<Fixture />);
+import.meta.hot?.dispose(() => root.unmount());

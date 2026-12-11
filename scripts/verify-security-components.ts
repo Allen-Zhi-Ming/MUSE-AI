@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import * as xlsx from "xlsx";
 import { McpOrchestrator } from "../electron/mcp/Orchestrator";
@@ -10,6 +10,8 @@ import { createSpreadsheetExport } from "../electron/ipc/spreadsheetExport";
 // Synthetic files and process receipts remain inside this worktree's ignored output.
 const base = path.resolve("output", "security-component-fixtures");
 await mkdir(base, { recursive: true });
+const priorRuns = (await readdir(base, { withFileTypes: true })).filter(entry => entry.isDirectory() && entry.name.startsWith("run-"));
+assert.ok(priorRuns.length < 20, "Fixture retention limit reached; review old runs before creating more");
 const fixture = await mkdtemp(path.join(base, "run-"));
 const root = path.join(fixture, "allowed");
 await mkdir(root);

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { T, MOCK_FILE_CONTENTS } from "../../constants";
 import { Md } from "../Common";
+import { normalizeProjectFilePath } from "../../utils/projectFiles";
 
 function extractFilenameFromCode(code: string): { filename: string | null; cleanedCode: string } {
   if (!code) return { filename: null, cleanedCode: code };
@@ -23,8 +24,7 @@ function extractFilenameFromCode(code: string): { filename: string | null; clean
     
     let match = line.match(bracketRegex);
     if (match && match[1]) {
-      const parts = match[1].split("/");
-      const filename = parts[parts.length - 1];
+      const filename = normalizeProjectFilePath(match[1]);
       const remainingLines = [...lines];
       remainingLines.splice(i, 1);
       return { filename, cleanedCode: remainingLines.join("\n").trim() };
@@ -32,8 +32,7 @@ function extractFilenameFromCode(code: string): { filename: string | null; clean
     
     match = line.match(commentRegex);
     if (match && match[1]) {
-      const parts = match[1].split("/");
-      const filename = parts[parts.length - 1];
+      const filename = normalizeProjectFilePath(match[1]);
       const remainingLines = [...lines];
       remainingLines.splice(i, 1);
       return { filename, cleanedCode: remainingLines.join("\n").trim() };
@@ -41,8 +40,7 @@ function extractFilenameFromCode(code: string): { filename: string | null; clean
 
     match = line.match(directBracketRegex);
     if (match && match[1]) {
-      const parts = match[1].split("/");
-      const filename = parts[parts.length - 1];
+      const filename = normalizeProjectFilePath(match[1]);
       const remainingLines = [...lines];
       remainingLines.splice(i, 1);
       return { filename, cleanedCode: remainingLines.join("\n").trim() };
@@ -93,7 +91,7 @@ export function PvPanel({ state, dispatch, isMobile }: any) {
           }
           
           if (lastMatch) {
-            filename = lastMatch[1] || lastMatch[2];
+            filename = normalizeProjectFilePath(lastMatch[1] || lastMatch[2]);
           }
         }
         
@@ -353,7 +351,7 @@ export function PvPanel({ state, dispatch, isMobile }: any) {
 
   const handlePush = () => {
     if (fileNames.length === 0) {
-      alert("⚠️ 當前尚無 AI 生成的企劃案檔案可以推送！");
+      alert("⚠️ 當前尚無 AI 生成的企劃案檔案可以儲存！");
       return;
     }
     dispatch({
@@ -368,7 +366,7 @@ export function PvPanel({ state, dispatch, isMobile }: any) {
         files: { ...files }
       }
     });
-    alert("🎉 推送成功！已將當前 AI 產出的網頁檔案組件保存至「🎀 My Muse」成品專區。");
+    alert("🎉 已儲存至 My Muse！目前僅保存於本機成品專區，尚未部署到 Vercel。");
   };
 
   const handleExportZip = async () => {
@@ -384,7 +382,8 @@ export function PvPanel({ state, dispatch, isMobile }: any) {
       }
       const zip = new JSZip();
       fileNames.forEach(name => {
-        zip.file(name, files[name]);
+        const archivePath = normalizeProjectFilePath(name);
+        if (archivePath) zip.file(archivePath, files[name]);
       });
       
       const content = await zip.generateAsync({ type: "blob" });
@@ -414,19 +413,21 @@ export function PvPanel({ state, dispatch, isMobile }: any) {
 
   // Construct a live iframe srcDoc using filesToRender
   let srcDoc = "";
-  const cssContent = filesToRender["style.css"] || "";
+  const cssContent = filesToRender["styles.css"] || filesToRender["src/styles.css"] || filesToRender["style.css"] || filesToRender["src/style.css"] || filesToRender["index.css"] || "";
   const htmlContent = filesToRender["index.html"] || "";
   
   const fileNamesToRender = Object.keys(filesToRender);
-  const reactFiles = fileNamesToRender.filter(name => name.endsWith(".jsx") || name.endsWith(".tsx") || name.toLowerCase() === "app.js");
+  const reactFiles = fileNamesToRender.filter(name => name.endsWith(".jsx") || name.endsWith(".tsx") || name.toLowerCase() === "app.js" || name.toLowerCase().endsWith("/app.js"));
   
   // 智慧排序：確保入口檔案（如 main.jsx, index.jsx 或包含 ReactDOM / createRoot 的檔案）排在最後，
   // 讓所有其他組件（如 App.jsx）先宣告定義，避免執行時發生 "ReferenceError: App is not defined" 等未定義錯誤。
   reactFiles.sort((a, b) => {
     const aContent = filesToRender[a] || "";
     const bContent = filesToRender[b] || "";
-    const aIsEntry = a.toLowerCase().includes("main") || a.toLowerCase().includes("index") || aContent.includes("createRoot") || aContent.includes("ReactDOM.render") || aContent.includes("ReactDOM.createRoot");
-    const bIsEntry = b.toLowerCase().includes("main") || b.toLowerCase().includes("index") || bContent.includes("createRoot") || bContent.includes("ReactDOM.render") || bContent.includes("ReactDOM.createRoot");
+    const aBaseName = a.split("/").pop()?.toLowerCase() || a.toLowerCase();
+    const bBaseName = b.split("/").pop()?.toLowerCase() || b.toLowerCase();
+    const aIsEntry = aBaseName.includes("main") || aBaseName.includes("index") || aContent.includes("createRoot") || aContent.includes("ReactDOM.render") || aContent.includes("ReactDOM.createRoot");
+    const bIsEntry = bBaseName.includes("main") || bBaseName.includes("index") || bContent.includes("createRoot") || bContent.includes("ReactDOM.render") || bContent.includes("ReactDOM.createRoot");
     if (aIsEntry && !bIsEntry) return 1;
     if (!aIsEntry && bIsEntry) return -1;
     return 0;
@@ -475,6 +476,13 @@ export function PvPanel({ state, dispatch, isMobile }: any) {
     if (exportMatch && exportMatch[1] && !compNames.includes(exportMatch[1])) {
       compNames.push(exportMatch[1]);
     }
+
+    // Prefer the conventional App component, then fall back to the first discovered
+    // component. Names originate from the constrained identifier regex above.
+    const preferredComponentName = compNames.includes("App") ? "App" : compNames[0] || "";
+    const previewFactoryReturn = preferredComponentName
+      ? `return typeof ${preferredComponentName} !== 'undefined' ? ${preferredComponentName} : null;`
+      : "return null;";
     
     compNames.forEach(name => {
       reactCode += `\ntry { if (typeof ${name} !== "undefined") { window.${name} = ${name}; } } catch(e) {}`;
@@ -482,6 +490,14 @@ export function PvPanel({ state, dispatch, isMobile }: any) {
 
     let cleanReactCode = reactCode;
     
+    cleanReactCode = cleanReactCode.replace(/import\s+React\s*,\s*\{([\s\S]*?)\}\s+from\s+['"]react['"];?/gi, (match, imports) => {
+      return `const { ${imports} } = React;`;
+    });
+    cleanReactCode = cleanReactCode.replace(/import\s+\{([\s\S]*?)\}\s+from\s+['"]react['"];?/gi, (match, imports) => {
+      return `const { ${imports} } = React;`;
+    });
+    cleanReactCode = cleanReactCode.replace(/import\s+React\s+from\s+['"]react['"];?/gi, "");
+
     // Rewrite lucide-react destructured imports to window.LucideReact
     cleanReactCode = cleanReactCode.replace(/import\s+\{([\s\S]*?)\}\s+from\s+['"]lucide-react['"];?/gi, (match, imports) => {
       return `const { ${imports} } = window.LucideReact || {};`;
@@ -495,6 +511,7 @@ export function PvPanel({ state, dispatch, isMobile }: any) {
     cleanReactCode = cleanReactCode
       .replace(/import\s+[\s\S]*?\s+from\s+['"].*?['"];?/g, '')
       .replace(/import\s+['"].*?['"];?/g, '')
+      .replace(/(?:ReactDOM\.)?createRoot\([^;\n]*?\)\s*\.render\([\s\S]*?\);/g, '')
       .replace(/export\s+default\s+/g, '')
       .replace(/<\/script>/gi, "<\\/script>");
 
@@ -523,7 +540,8 @@ export function PvPanel({ state, dispatch, isMobile }: any) {
     const fileKeys = Object.keys(filesToRender);
     fileKeys.forEach(filename => {
       if (filename.endsWith(".js") || filename.endsWith(".jsx") || filename.endsWith(".tsx")) {
-        const isReactEntry = filename === "App.jsx" || filename === "App.tsx" || filename === "App.js" || filename === "index.jsx" || filename === "index.tsx" || filename.includes("main");
+        const baseName = filename.split("/").pop() || filename;
+        const isReactEntry = baseName === "App.jsx" || baseName === "App.tsx" || baseName === "App.js" || baseName === "index.jsx" || baseName === "index.tsx" || baseName.includes("main");
         const escapedName = filename.replace(/\./g, "\\.");
         const scriptRegex = new RegExp(`<script[^>]*src=["'](?:\\.\\/|\\/)?${escapedName}["'][^>]*>([\\s\\S]*?)<\\/script>`, "gi");
         
@@ -745,22 +763,29 @@ export function PvPanel({ state, dispatch, isMobile }: any) {
       "          ",
       "          console.log('⚛️ [Babel Custom Compiler] Starting UMD compilation...');",
       "          const compiled = Babel.transform(rawCode, {",
-      "            presets: ['react'],",
+      "            presets: [['react', { runtime: 'classic' }]],",
       "            filename: 'App.jsx'",
       "          }).code;",
       "          ",
       "          console.log('⚛️ [Babel Custom Compiler] Compilation successful! Evaluating...');",
-      "          const script = document.createElement('script');",
-      "          script.textContent = compiled;",
-      "          document.head.appendChild(script);",
-      "          ",
       "          let Target = null;",
-      "          if (typeof window.ClothingWebsite !== 'undefined') Target = window.ClothingWebsite;",
-      "          else if (typeof window.App !== 'undefined') Target = window.App;",
-      "          else {",
-      "            const keys = Object.keys(window);",
-      "            const compName = keys.find(k => k[0] === k[0].toUpperCase() && typeof window[k] === 'function' && k !== 'React' && k !== 'ReactDOM' && k !== 'Babel');",
-      "            if (compName) Target = window[compName];",
+      "          try {",
+      `            const executePreview = new Function(\"React\", \"ReactDOM\", compiled + \"\\n${previewFactoryReturn}\");`,
+      "            Target = executePreview(React, ReactDOM);",
+      "          } catch (evaluationError) {",
+      "            console.warn('⚛️ [Babel Custom Compiler] Direct component lookup failed:', evaluationError);",
+      "          }",
+      "          if (!Target) {",
+      "            const script = document.createElement('script');",
+      "            script.textContent = compiled;",
+      "            document.head.appendChild(script);",
+      "            if (typeof window.ClothingWebsite !== 'undefined') Target = window.ClothingWebsite;",
+      "            else if (typeof window.App !== 'undefined') Target = window.App;",
+      "            else {",
+      "              const keys = Object.keys(window);",
+      "              const compName = keys.find(k => k[0] === k[0].toUpperCase() && typeof window[k] === 'function' && k !== 'React' && k !== 'ReactDOM' && k !== 'Babel');",
+      "              if (compName) Target = window[compName];",
+      "            }",
       "          }",
       "          ",
       "          if (Target) {",
@@ -1027,17 +1052,19 @@ export function PvPanel({ state, dispatch, isMobile }: any) {
           </span>
         )}
         <div style={{ flex: 1 }} />
-        <button 
-          onClick={() => dispatch({ type: "TOGGLE_PV" })} 
+        <button
+          type="button"
+          onClick={() => dispatch({ type: "TOGGLE_PV" })}
+          title="收合預覽面板"
+          aria-label="收合預覽面板"
           style={{ 
-            border: "none", 
-            borderRadius: "50%", 
-            background: "rgba(0,0,0,0.04)", 
+            border: `0.5px solid ${T.border}`,
+            borderRadius: 6,
+            background: T.bgCard,
             cursor: "pointer", 
-            fontSize: 10, 
             color: T.textDim, 
-            width: 20, 
-            height: 20, 
+            width: 24,
+            height: 24,
             display: "flex", 
             alignItems: "center", 
             justifyContent: "center",
@@ -1046,7 +1073,11 @@ export function PvPanel({ state, dispatch, isMobile }: any) {
           onMouseEnter={e => e.currentTarget.style.background = "rgba(0,0,0,0.08)"}
           onMouseLeave={e => e.currentTarget.style.background = "rgba(0,0,0,0.04)"}
         >
-          ✕
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <path d="M15 3v18" />
+            <path d="m13 9-3 3 3 3" />
+          </svg>
         </button>
       </div>
 
@@ -1182,7 +1213,7 @@ export function PvPanel({ state, dispatch, isMobile }: any) {
             onMouseEnter={e => e.currentTarget.style.transform = "translateY(-1px)"}
             onMouseLeave={e => e.currentTarget.style.transform = "translateY(0)"}
           >
-            🚀 推送成品
+            🎀 儲存至 My Muse
           </button>
           <button 
             onClick={handleExportZip}

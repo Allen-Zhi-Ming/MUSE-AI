@@ -12,7 +12,10 @@
     "lint": "tsc --noEmit",
     "verify:public-beta": "node scripts/verify-public-closed-beta.mjs",
     "verify:app-entry": "tsx scripts/verify-app-entry.mjs",
-    "verify:electron-runtime": "tsx scripts/verify-electron-runtime.mjs"
+    "verify:electron-runtime": "tsx scripts/verify-electron-runtime.mjs",
+    "verify:ai": "tsx scripts/verify-ai-api.ts",
+    "verify:study-tasks": "tsx scripts/verify-study-tasks.ts",
+    "verify:study-pdf": "tsx scripts/verify-study-pdf.ts"
   },
   "dependencies": {
     "@google/genai": "^1.29.0",

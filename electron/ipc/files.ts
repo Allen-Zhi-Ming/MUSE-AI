@@ -12,7 +12,9 @@ export function registerFileHandlers(win: BrowserWindow | null) {
       const buffer = Buffer.from(fileData.buffer);
       let parsedText = "";
 
-      if (fileData.type === "application/pdf" || fileData.name.endsWith(".pdf")) {
+      const normalizedName = fileData.name.toLowerCase();
+
+      if (fileData.type === "application/pdf" || normalizedName.endsWith(".pdf")) {
         const parser = new PDFParse({ data: buffer });
         try {
           const pdfData = await parser.getText();
@@ -23,13 +25,16 @@ export function registerFileHandlers(win: BrowserWindow | null) {
       } else if (
         fileData.type === "text/plain" ||
         fileData.type === "text/markdown" ||
-        fileData.name.endsWith(".txt") ||
-        fileData.name.endsWith(".md") ||
-        fileData.name.endsWith(".json")
+        fileData.type === "text/csv" ||
+        fileData.type === "application/json" ||
+        normalizedName.endsWith(".txt") ||
+        normalizedName.endsWith(".md") ||
+        normalizedName.endsWith(".csv") ||
+        normalizedName.endsWith(".json")
       ) {
         parsedText = buffer.toString("utf-8");
       } else {
-        throw new Error("Unsupported file type. Please upload PDF, TXT, or MD.");
+        throw new Error("Unsupported file type. Please upload PDF, TXT, MD, CSV, or JSON.");
       }
 
       if (parsedText.length > 100000) {

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { T } from "../constants";
+import { createLocalSandboxSummary, isLocalSandboxRuntime } from "../utils/localAi";
 import { Btn } from "./Common";
 
 export function CalendarView({ state, dispatch, isMobile }: any) {
@@ -293,8 +294,11 @@ export function CalendarView({ state, dispatch, isMobile }: any) {
 任務細項與工作描述: ${taskDesc || "（使用者無自訂工作描述，僅有核心任務名稱）"}
 ${proj ? `關聯企劃案: ${proj.name}\n企劃案背景與說明簡報: ${proj.brief || "（企劃案未提供背景簡報文字）"}` : "（此任務為日常獨立待辦日程，並未限定企劃案與歸屬成員）"}`;
 
-      if (!window.museAPI) throw new Error("IPC not available");
-      const data = await window.museAPI.ai.summarize({ content: contentToSummarize });
+      const data = isLocalSandboxRuntime()
+        ? createLocalSandboxSummary(contentToSummarize)
+        : window.museAPI
+          ? await window.museAPI.ai.summarize({ content: contentToSummarize })
+          : (() => { throw new Error("網頁版尚未設定安全的摘要 Gateway；請使用桌面版或部署伺服器端摘要服務。"); })();
       setAiSummaryResult(data);
     } catch (err: any) {
       console.error(err);

@@ -6,7 +6,7 @@ import * as cheerio from "cheerio";
 import { agentConfig, isUrlAllowed } from "../../agentConfig";
 import { mcpOrchestrator } from "../mcp/Orchestrator";
 
-dotenv.config();
+dotenv.config({ path: [".env.local", ".env"] });
 
 const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,

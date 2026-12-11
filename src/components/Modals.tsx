@@ -50,40 +50,48 @@ export function AddFileModal({ state, dispatch }: any) {
     
     let finalName = name;
     let content = "";
+    let finalType = ftype;
     
     if (file) {
       setUploading(true);
       try {
-        if (!window.museAPI) throw new Error("IPC not available");
-        const buffer = await file.arrayBuffer();
-        const data = await window.museAPI.file.parse({
-          name: file.name,
-          type: file.type,
-          buffer
-        });
-        if (data.success) {
-          finalName = name.trim() || data.filename;
-          content = data.content;
-          // auto detect ext
-          if (data.filename.endsWith(".pdf")) setFtype("pdf");
-          if (data.filename.endsWith(".md")) setFtype("md");
-          if (data.filename.endsWith(".txt")) setFtype("txt");
+        if (window.museAPI) {
+          const buffer = await file.arrayBuffer();
+          const data = await window.museAPI.file.parse({
+            name: file.name,
+            type: file.type,
+            buffer
+          });
+          if (data.success) {
+            finalName = name.trim() || data.filename;
+            content = data.content;
+            const extension = data.filename.split(".").pop()?.toLowerCase();
+            if (extension && ["pdf", "md", "txt", "csv", "json"].includes(extension)) finalType = extension;
+          } else {
+            alert("上傳失敗：" + data.error);
+            setUploading(false);
+            return;
+          }
         } else {
-          alert("上傳失敗：" + data.error);
-          setUploading(false);
-          return;
+          const extension = file.name.split(".").pop()?.toLowerCase() || "";
+          if (!["txt", "md", "csv", "json"].includes(extension)) {
+            throw new Error("網頁版目前可讀取 TXT、MD、CSV、JSON；PDF 請使用桌面版解析。");
+          }
+          finalName = name.trim() || file.name;
+          content = await file.text();
+          finalType = extension;
         }
-      } catch (err) {
-        alert("上傳發生錯誤");
+      } catch (err: any) {
+        alert("上傳發生錯誤：" + (err?.message || "無法讀取檔案"));
         setUploading(false);
         return;
       }
       setUploading(false);
     }
     
-    const ext = `.${ftype}`;
-    finalName = (ftype !== "link" && !finalName.toLowerCase().endsWith(ext)) ? `${finalName}${ext}` : finalName;
-    dispatch({ type: "ADD_FILE", name: finalName, ftype, folderId: folderId || null, content }); 
+    const ext = `.${finalType}`;
+    finalName = (finalType !== "link" && !finalName.toLowerCase().endsWith(ext)) ? `${finalName}${ext}` : finalName;
+    dispatch({ type: "ADD_FILE", name: finalName, ftype: finalType, folderId: folderId || null, content });
   };
 
   return (
@@ -99,10 +107,10 @@ export function AddFileModal({ state, dispatch }: any) {
           <TIn value={name} onChange={setName} placeholder="例：市場調查" disabled={isLimitReached} />
         </div>
         <div>
-          <Lbl>上傳實體檔案 (支援 PDF, TXT, MD，上限 5MB)</Lbl>
+          <Lbl>上傳實體檔案（桌面版支援 PDF；網頁版可讀 TXT、MD、CSV、JSON；上限 5MB）</Lbl>
           <input 
             type="file" 
-            accept=".pdf,.txt,.md" 
+            accept=".pdf,.txt,.md,.csv,.json"
             disabled={isLimitReached}
             onChange={e => {
               const selectedFile = e.target.files?.[0];
@@ -124,7 +132,7 @@ export function AddFileModal({ state, dispatch }: any) {
         <div style={{ display: "flex", gap: 10 }}>
           <div style={{ flex: 1 }}>
             <Lbl>類型</Lbl>
-            <Sel value={ftype} onChange={setFtype} options={["pdf", "docx", "xlsx", "csv", "md", "txt", "link"].map(t => [t, `.${t}`])} />
+            <Sel value={ftype} onChange={setFtype} options={["pdf", "docx", "xlsx", "csv", "json", "md", "txt", "link"].map(t => [t, `.${t}`])} />
           </div>
           <div style={{ flex: 1 }}>
             <Lbl>資料夾</Lbl>

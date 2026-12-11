@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { T } from '../constants';
+import { STUDY_TASK_ID } from '../utils/studyTasks';
+import { extractStudyPdf, validateStudyPdf } from '../utils/studyPdf';
 
 const example = '光合作用是植物利用光能，將水和二氧化碳轉化為葡萄糖，並釋放氧氣的過程。葉綠素能吸收光能。';
 
-export function StudyDemo({ dispatch }: { dispatch: (action: any) => void }) {
+export function StudyDemo({ dispatch, state }: { dispatch: (action: any) => boolean; state: any }) {
   const [showResult, setShowResult] = useState(false);
   const [task, setTask] = useState('複習光合作用的原料與產物');
-  const [added, setAdded] = useState(false);
+  const added = state.tasks.some((item: { id: string }) => item.id === STUDY_TASK_ID);
   const [draft, setDraft] = useState('');
   const [sourceName, setSourceName] = useState('');
   const [importError, setImportError] = useState('');
@@ -21,8 +23,10 @@ export function StudyDemo({ dispatch }: { dispatch: (action: any) => void }) {
       setImportError('請先複製並清空現有草稿，再匯入 PDF。');
       return;
     }
-    if (!file.name.toLowerCase().endsWith('.pdf') || file.size > 10 * 1024 * 1024) {
-      setImportError('請選擇不超過 10 MB 的 PDF 檔案。');
+    try {
+      validateStudyPdf(file);
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : 'PDF 格式無效。');
       return;
     }
     setImporting(true);
@@ -30,24 +34,9 @@ export function StudyDemo({ dispatch }: { dispatch: (action: any) => void }) {
       const pdfjs = await import('pdfjs-dist');
       const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
       pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-      const document = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
-      try {
-        if (document.numPages > 30) throw new Error('PDF 超過 30 頁，請分割後再試。');
-        const pages: string[] = [];
-        for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
-          const page = await document.getPage(pageNumber);
-          const content = await page.getTextContent();
-          const text = content.items.map(item => 'str' in item ? item.str : '').join(' ').trim();
-          pages.push(`【第 ${pageNumber} 頁】\n${text}`);
-        }
-        if (!pages.some(page => page.replace(/【第 \d+ 頁】/, '').trim())) {
-          throw new Error('這份 PDF 沒有可抽取的文字，請貼上文字內容。');
-        }
-        setDraft(pages.join('\n\n'));
-        setSourceName(`${file.name}・${document.numPages} 頁`);
-      } finally {
-        await document.destroy();
-      }
+      const result = await extractStudyPdf(file, pdfjs);
+      setDraft(result.text);
+      setSourceName(`${file.name}・${result.pageCount} 頁`);
     } catch (error) {
       setImportError(error instanceof Error ? error.message : 'PDF 匯入失敗，請重試。');
     } finally {
@@ -59,8 +48,7 @@ export function StudyDemo({ dispatch }: { dispatch: (action: any) => void }) {
     if (!task.trim() || added) return;
     const now = new Date();
     const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    dispatch({ type: 'ADD_TASK', task: { title: task.trim(), desc: '來自講義整理示範', dueDate: localDate, projectId: null, priority: 'medium', status: 'todo', reminder: false } });
-    setAdded(true);
+    dispatch({ type: 'ADD_TASK', task: { id: STUDY_TASK_ID, title: task.trim(), desc: '來自講義整理示範', dueDate: localDate, projectId: null, priority: 'medium', status: 'todo', reminder: false } });
   }
 
   return (
@@ -74,6 +62,8 @@ export function StudyDemo({ dispatch }: { dispatch: (action: any) => void }) {
       <label htmlFor="study-draft" style={{ display: 'block', color: T.textMid, fontSize: 13, marginBottom: 6 }}>你的講義草稿</label>
       <textarea id="study-draft" value={draft} onChange={event => { setDraft(event.target.value); if (!event.target.value) setSourceName(''); }} disabled={importing} rows={6} placeholder="在這裡貼上並編輯講義文字" style={{ width: '100%', boxSizing: 'border-box', padding: 12, border: `1px solid ${T.border}`, borderRadius: 10, background: T.bgInput, color: T.text, resize: 'vertical' }} />
       <p style={{ color: T.textMid, fontSize: 12 }}>草稿目前只保留在此頁面，離開或重新整理會清除。正式整理服務尚未開放。</p>
+      <p style={{ color: T.textMid, fontSize: 12 }}>示範任務只保存在此瀏覽器或裝置的本機設定檔，不會同步到其他裝置；本機分組並非帳號安全保護。</p>
+      {state.studyTaskStorageError && <p role="alert" style={{ color: '#991B1B', fontSize: 12 }}>{state.studyTaskStorageError}</p>}
       <label htmlFor="study-demo-source" style={{ display: 'block', color: T.textMid, fontSize: 13, marginBottom: 6 }}>範例講義</label>
       <textarea id="study-demo-source" value={example} readOnly rows={4} style={{ width: '100%', boxSizing: 'border-box', padding: 12, border: `1px solid ${T.border}`, borderRadius: 10, background: T.bgInput, color: T.text, resize: 'vertical' }} />
       <button type="button" onClick={() => setShowResult(true)} style={{ marginTop: 12, padding: '10px 18px', border: 0, borderRadius: 10, background: T.gold, color: '#fff', cursor: 'pointer' }}>查看示範結果</button>

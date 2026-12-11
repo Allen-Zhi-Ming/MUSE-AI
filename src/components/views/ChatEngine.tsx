@@ -3,6 +3,23 @@ import { T, MODES, STUDIO_SYS, JOURNAL_SYS, COMM_SCENARIOS, INSPI_SYS, GROWTH_SY
 import { Md, Btn, SkeletonLoader } from "../Common";
 import { analytics } from "../../utils/analytics";
 
+function normalizeGeneratedFilePath(value: string) {
+  return value
+    .replace(/\\/g, "/")
+    .split("/")
+    .filter(part => part && part !== "." && part !== ".." && !part.includes(":"))
+    .join("/");
+}
+
+function getGeneratedFileContent(files: Record<string, string>, ...names: string[]) {
+  for (const name of names) {
+    if (files[name] !== undefined) return files[name];
+    const matchedPath = Object.keys(files).find(filename => filename.endsWith("/" + name));
+    if (matchedPath) return files[matchedPath];
+  }
+  return "";
+}
+
 function extractFilenameFromCode(code: string): { filename: string | null; cleanedCode: string } {
   if (!code) return { filename: null, cleanedCode: code };
   
@@ -10,7 +27,7 @@ function extractFilenameFromCode(code: string): { filename: string | null; clean
   const first3 = lines.slice(0, 3);
   
   // Pattern 1: [建立檔案：main.jsx] or [filename: main.jsx]
-  const bracketRegex = /\[(?:建立檔案|建立|檔案|filename|file|名稱為|叫)[:：]?\s*([a-zA-Z0-9_\-\.\/]+\.[a-zA-Z0-9]+)\s*\]/i;
+  const bracketRegex = /^\[(?:(?:建立檔案|建立|檔案|filename|file|名稱為|叫)[:：]?\s*)?([a-zA-Z0-9_\-\.\/]+\.[a-zA-Z0-9]+)\s*\]$/i;
   
   // Pattern 2: comment style or hash style
   // // main.jsx  or  /* FILE: main.jsx */  or  # style.css  or  <!-- index.html -->
@@ -22,8 +39,7 @@ function extractFilenameFromCode(code: string): { filename: string | null; clean
     
     let match = line.match(bracketRegex);
     if (match && match[1]) {
-      const parts = match[1].split("/");
-      const filename = parts[parts.length - 1];
+      const filename = normalizeGeneratedFilePath(match[1]);
       const remainingLines = [...lines];
       remainingLines.splice(i, 1);
       return { filename, cleanedCode: remainingLines.join("\n").trim() };
@@ -31,8 +47,7 @@ function extractFilenameFromCode(code: string): { filename: string | null; clean
     
     match = line.match(commentRegex);
     if (match && match[1]) {
-      const parts = match[1].split("/");
-      const filename = parts[parts.length - 1];
+      const filename = normalizeGeneratedFilePath(match[1]);
       const remainingLines = [...lines];
       remainingLines.splice(i, 1);
       return { filename, cleanedCode: remainingLines.join("\n").trim() };
@@ -73,7 +88,7 @@ function parseMessageContent(text: string) {
       }
       
       if (lastMatch) {
-        filename = lastMatch[1] || lastMatch[2];
+        filename = normalizeGeneratedFilePath(lastMatch[1] || lastMatch[2]);
       }
     }
     
@@ -140,19 +155,21 @@ function parseMessageContent(text: string) {
 }
 
 function buildPreviewSrcDoc(filename: string, code: string, files: Record<string, string>) {
-  const cssContent = files["style.css"] || "";
-  const htmlContent = files["index.html"] || "";
+  const cssContent = getGeneratedFileContent(files, "styles.css", "style.css", "index.css");
+  const htmlContent = getGeneratedFileContent(files, "index.html");
   const fileNames = Object.keys(files);
   
-  const reactFiles = fileNames.filter(name => name.endsWith(".jsx") || name.endsWith(".tsx") || name.toLowerCase() === "app.js");
+  const reactFiles = fileNames.filter(name => name.endsWith(".jsx") || name.endsWith(".tsx") || name.toLowerCase() === "app.js" || name.toLowerCase().endsWith("/app.js"));
   
   // 智慧排序：確保入口檔案（如 main.jsx, index.jsx 或包含 ReactDOM / createRoot 的檔案）排在最後，
   // 讓所有其他組件（如 App.jsx）先宣告定義，避免執行時發生 "ReferenceError: App is not defined" 等未定義錯誤。
   reactFiles.sort((a, b) => {
     const aContent = files[a] || "";
     const bContent = files[b] || "";
-    const aIsEntry = a.toLowerCase().includes("main") || a.toLowerCase().includes("index") || aContent.includes("createRoot") || aContent.includes("ReactDOM.render") || aContent.includes("ReactDOM.createRoot");
-    const bIsEntry = b.toLowerCase().includes("main") || b.toLowerCase().includes("index") || bContent.includes("createRoot") || bContent.includes("ReactDOM.render") || bContent.includes("ReactDOM.createRoot");
+    const aBaseName = a.split("/").pop()?.toLowerCase() || a.toLowerCase();
+    const bBaseName = b.split("/").pop()?.toLowerCase() || b.toLowerCase();
+    const aIsEntry = aBaseName.includes("main") || aBaseName.includes("index") || aContent.includes("createRoot") || aContent.includes("ReactDOM.render") || aContent.includes("ReactDOM.createRoot");
+    const bIsEntry = bBaseName.includes("main") || bBaseName.includes("index") || bContent.includes("createRoot") || bContent.includes("ReactDOM.render") || bContent.includes("ReactDOM.createRoot");
     if (aIsEntry && !bIsEntry) return 1;
     if (!aIsEntry && bIsEntry) return -1;
     return 0;
@@ -200,6 +217,13 @@ function buildPreviewSrcDoc(filename: string, code: string, files: Record<string
     if (exportMatch && exportMatch[1] && !compNames.includes(exportMatch[1])) {
       compNames.push(exportMatch[1]);
     }
+
+    // Prefer the conventional App component, then fall back to the first discovered
+    // component. Names originate from the constrained identifier regex above.
+    const preferredComponentName = compNames.includes("App") ? "App" : compNames[0] || "";
+    const previewFactoryReturn = preferredComponentName
+      ? `return typeof ${preferredComponentName} !== 'undefined' ? ${preferredComponentName} : null;`
+      : "return null;";
     
     compNames.forEach(name => {
       reactCode += `\ntry { if (typeof ${name} !== "undefined") { window.${name} = ${name}; } } catch(e) {}`;
@@ -207,6 +231,15 @@ function buildPreviewSrcDoc(filename: string, code: string, files: Record<string
 
     let cleanReactCode = reactCode;
     
+    // Keep standard Vite React hook imports usable in the iframe's UMD runtime.
+    cleanReactCode = cleanReactCode.replace(/import\s+React\s*,\s*\{([\s\S]*?)\}\s+from\s+['"]react['"];?/gi, (match, imports) => {
+      return `const { ${imports} } = React;`;
+    });
+    cleanReactCode = cleanReactCode.replace(/import\s+\{([\s\S]*?)\}\s+from\s+['"]react['"];?/gi, (match, imports) => {
+      return `const { ${imports} } = React;`;
+    });
+    cleanReactCode = cleanReactCode.replace(/import\s+React\s+from\s+['"]react['"];?/gi, "");
+
     // Rewrite lucide-react destructured imports to window.LucideReact
     cleanReactCode = cleanReactCode.replace(/import\s+\{([\s\S]*?)\}\s+from\s+['"]lucide-react['"];?/gi, (match, imports) => {
       return `const { ${imports} } = window.LucideReact || {};`;
@@ -220,6 +253,7 @@ function buildPreviewSrcDoc(filename: string, code: string, files: Record<string
     cleanReactCode = cleanReactCode
       .replace(/import\s+[\s\S]*?\s+from\s+['"].*?['"];?/g, '')
       .replace(/import\s+['"].*?['"];?/g, '')
+      .replace(/(?:ReactDOM\.)?createRoot\([^;\n]*?\)\s*\.render\([\s\S]*?\);/g, '')
       .replace(/export\s+default\s+/g, '')
       .replace(/<\/script>/gi, "<\\/script>");
 
@@ -246,7 +280,8 @@ function buildPreviewSrcDoc(filename: string, code: string, files: Record<string
     const fileKeys = Object.keys(files);
     fileKeys.forEach(filename => {
       if (filename.endsWith(".js") || filename.endsWith(".jsx") || filename.endsWith(".tsx")) {
-        const isReactEntry = filename === "App.jsx" || filename === "App.tsx" || filename === "App.js" || filename === "index.jsx" || filename === "index.tsx" || filename.includes("main");
+        const baseName = filename.split("/").pop() || filename;
+        const isReactEntry = baseName === "App.jsx" || baseName === "App.tsx" || baseName === "App.js" || baseName === "index.jsx" || baseName === "index.tsx" || baseName.includes("main");
         const escapedName = filename.replace(/\./g, "\\.");
         const scriptRegex = new RegExp(`<script[^>]*src=["'](?:\\.\\/|\\/)?${escapedName}["'][^>]*>([\\s\\S]*?)<\\/script>`, "gi");
         
@@ -461,22 +496,29 @@ function buildPreviewSrcDoc(filename: string, code: string, files: Record<string
       "          ",
       "          console.log('⚛️ [Babel Custom Compiler] Starting UMD compilation...');",
       "          const compiled = Babel.transform(rawCode, {",
-      "            presets: ['react'],",
+      "            presets: [['react', { runtime: 'classic' }]],",
       "            filename: 'App.jsx'",
       "          }).code;",
       "          ",
       "          console.log('⚛️ [Babel Custom Compiler] Compilation successful! Evaluating...');",
-      "          const script = document.createElement('script');",
-      "          script.textContent = compiled;",
-      "          document.head.appendChild(script);",
-      "          ",
       "          let Target = null;",
-      "          if (typeof window.ClothingWebsite !== 'undefined') Target = window.ClothingWebsite;",
-      "          else if (typeof window.App !== 'undefined') Target = window.App;",
-      "          else {",
-      "            const keys = Object.keys(window);",
-      "            const compName = keys.find(k => k[0] === k[0].toUpperCase() && typeof window[k] === 'function' && k !== 'React' && k !== 'ReactDOM' && k !== 'Babel');",
-      "            if (compName) Target = window[compName];",
+      "          try {",
+      `            const executePreview = new Function(\"React\", \"ReactDOM\", compiled + \"\\n${previewFactoryReturn}\");`,
+      "            Target = executePreview(React, ReactDOM);",
+      "          } catch (evaluationError) {",
+      "            console.warn('⚛️ [Babel Custom Compiler] Direct component lookup failed:', evaluationError);",
+      "          }",
+      "          if (!Target) {",
+      "            const script = document.createElement('script');",
+      "            script.textContent = compiled;",
+      "            document.head.appendChild(script);",
+      "            if (typeof window.ClothingWebsite !== 'undefined') Target = window.ClothingWebsite;",
+      "            else if (typeof window.App !== 'undefined') Target = window.App;",
+      "            else {",
+      "              const keys = Object.keys(window);",
+      "              const compName = keys.find(k => k[0] === k[0].toUpperCase() && typeof window[k] === 'function' && k !== 'React' && k !== 'ReactDOM' && k !== 'Babel');",
+      "              if (compName) Target = window[compName];",
+      "            }",
       "          }",
       "          ",
       "          if (Target) {",
@@ -727,6 +769,12 @@ export function ChatEngine({ state, dispatch, tid, proj, onSend, isMobile }: any
 
   useEffect(() => { botRef.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs.length, state.streaming]);
 
+  const closeWelcomeForNavigation = (action: () => void) => {
+    setSessionHide(true);
+    setShowConfirmClose(false);
+    action();
+  };
+
   const renderWelcomeDashboard = () => {
     if (proj || state.navView !== "chat" || hideWelcome || sessionHide || msgs.length > 0) return null;
 
@@ -738,7 +786,7 @@ export function ChatEngine({ state, dispatch, tid, proj, onSend, isMobile }: any
           </svg>
         ),
         label: "內容生成",
-        onClick: () => dispatch({ type: "SET_NAV", view: "studio" })
+        onClick: () => closeWelcomeForNavigation(() => dispatch({ type: "SET_NAV", view: "studio" }))
       },
       {
         icon: (
@@ -747,7 +795,7 @@ export function ChatEngine({ state, dispatch, tid, proj, onSend, isMobile }: any
           </svg>
         ),
         label: "靈感日曆",
-        onClick: () => dispatch({ type: "SET_NAV", view: "calendar" })
+        onClick: () => closeWelcomeForNavigation(() => dispatch({ type: "SET_NAV", view: "calendar" }))
       },
       {
         icon: (
@@ -756,7 +804,7 @@ export function ChatEngine({ state, dispatch, tid, proj, onSend, isMobile }: any
           </svg>
         ),
         label: "啟動對話",
-        onClick: () => dispatch({ type: "OPEN_MODAL", modal: "new-gen-thread" })
+        onClick: () => closeWelcomeForNavigation(() => dispatch({ type: "OPEN_MODAL", modal: "new-gen-thread" }))
       },
       {
         icon: (
@@ -765,7 +813,7 @@ export function ChatEngine({ state, dispatch, tid, proj, onSend, isMobile }: any
           </svg>
         ),
         label: "載入企劃案",
-        onClick: () => dispatch({ type: "SET_NAV", view: "projects" })
+        onClick: () => closeWelcomeForNavigation(() => dispatch({ type: "SET_NAV", view: "projects" }))
       }
     ];
 
@@ -1311,7 +1359,7 @@ export function ChatEngine({ state, dispatch, tid, proj, onSend, isMobile }: any
           const assistConstel = state.aiAssistant?.constellation || "";
 
           return (
-            <div key={msg.id} style={{ display: "flex", flexDirection: "column", gap: 4, maxWidth: 560 }}>
+            <div key={msg.id} style={{ display: "flex", flexDirection: "column", gap: 4, maxWidth: showCard ? 980 : 560, width: showCard ? "100%" : undefined }}>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 {isUploadedAvatar ? (
                   <img src={assistAvatar} style={{ width: 20, height: 20, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
@@ -1374,7 +1422,9 @@ export function ChatEngine({ state, dispatch, tid, proj, onSend, isMobile }: any
                 )}
 
                 {showCard && (() => {
-                  const primaryBlock = codeBlocks.find(b => b.filename.endsWith(".jsx") || b.filename.endsWith(".tsx") || b.filename.endsWith(".html")) || codeBlocks[0];
+                  const primaryBlock = codeBlocks.find(b => b.filename.endsWith(".jsx") || b.filename.endsWith(".tsx"))
+                    || codeBlocks.find(b => b.filename.endsWith(".html"))
+                    || codeBlocks[0];
                   return (
                     <div 
                       style={{
@@ -1531,6 +1581,44 @@ export function ChatEngine({ state, dispatch, tid, proj, onSend, isMobile }: any
                         >
                           📁 檢視原始代碼
                         </button>
+                      </div>
+
+                      <div style={{
+                        overflow: "hidden",
+                        border: "1px solid rgba(197, 160, 89, 0.24)",
+                        borderRadius: 14,
+                        background: "#F7F1E8",
+                        boxShadow: "0 10px 28px rgba(61, 46, 26, 0.08)"
+                      }}>
+                        <div style={{
+                          height: 34,
+                          padding: "0 12px",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 7,
+                          background: "linear-gradient(90deg, #FBF6ED, #F4E8D5)",
+                          borderBottom: "1px solid rgba(197, 160, 89, 0.16)",
+                          color: "#806035",
+                          fontSize: 10.5,
+                          fontWeight: 700,
+                          letterSpacing: 0.2
+                        }}>
+                          <span aria-hidden="true">◉</span>
+                          <span>完整即時預覽 · Vite / Vercel 相容層</span>
+                          <span style={{ marginLeft: "auto", color: "#B9873D", fontSize: 9 }}>LOCAL RENDER</span>
+                        </div>
+                        <iframe
+                          title={"完整聊天室預覽：" + primaryBlock.filename}
+                          srcDoc={buildPreviewSrcDoc(primaryBlock.filename, primaryBlock.code, files)}
+                          sandbox="allow-scripts"
+                          style={{
+                            width: "100%",
+                            height: isMobile ? 460 : 620,
+                            border: "none",
+                            display: "block",
+                            background: "#FAF6F0"
+                          }}
+                        />
                       </div>
                     </div>
                   );

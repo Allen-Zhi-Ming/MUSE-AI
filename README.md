@@ -14,9 +14,13 @@ https://ai.studio/apps/8257abe6-b224-493e-9889-ece52a4b6964
 
 1. Install dependencies:
    `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
+2. For desktop-only provider testing, configure the relevant server-side key in `.env.local`; never place keys in browser code.
 3. Run the app:
    `npm run dev`
+
+The localhost browser uses a labelled offline sandbox by default. The Electron app reads `.env.local`. The candidate web `/api/chat` endpoint is deliberately held closed and returns 503, even if keys are configured. Never prefix AI keys with `VITE_` or expose them in browser code.
+
+Do not enable the web provider until authentication, durable atomic quotas, spending limits, and their isolated end-to-end tests are complete. Process-local IP rate limiting is not a spending control.
 ## Local dev notes
 
 Use a clean install from `package-lock.json`:

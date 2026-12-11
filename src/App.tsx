@@ -18,6 +18,7 @@ import { ProjectsListDrawer } from "./components/Navigation/ProjectsListDrawer";
 import { CoverBanner } from "./components/Profile/CoverBanner";
 import { NewProjModal, AddFileModal, AddFolderModal, NewThreadModal, ProModal, LegalModal } from "./components/Modals";
 import { useAppStore } from "./store";
+import { isStudyTask } from "./utils/studyTasks";
 import { requiresWorkspaceSession, resolveAppEntry } from "./lib/appEntry";
 
 // Lazy-loaded views (only loaded when user navigates to them)
@@ -80,6 +81,8 @@ export default function App() {
   const state = useAppStore();
   const dispatch = useAppStore(s => s.dispatch);
   const [isMobileFrame, setIsMobileFrame] = useState(false);
+  const [isStudioRightPanelCollapsed, setIsStudioRightPanelCollapsed] = useState(false);
+  const [isJournalRightPanelCollapsed, setIsJournalRightPanelCollapsed] = useState(false);
   const [showMobileProjRP, setShowMobileProjRP] = useState(false);
   const [activeUacRequest, setActiveUacRequest] = useState<{ id: string; toolName: string; args: any } | null>(null);
 
@@ -89,7 +92,7 @@ export default function App() {
     if (window.museAPI) {
       window.museAPI.state.load()
         .then((data: any) => {
-          if (data) dispatch({ type: "LOAD_STATE_SUCCESS", data });
+          dispatch({ type: "LOAD_STATE_SUCCESS", data });
         })
         .catch((err: any) => console.error("Failed to load state via IPC", err));
     }
@@ -100,7 +103,7 @@ export default function App() {
       if (window.museAPI) {
         window.museAPI.state.save({
           projects: state.projects,
-          tasks: state.tasks,
+          tasks: state.tasks.filter(task => !isStudyTask(task)),
           messages: state.messages,
           genThreads: state.genThreads,
           memoryItems: state.memoryItems,
@@ -155,6 +158,18 @@ export default function App() {
       localStorage.removeItem("muse_last_claimed_date");
     }
   }, [lastClaimedDate]);
+
+  useEffect(() => {
+    const resetPremiumState = () => {
+      setUserTier("free");
+      setCredits(1300);
+      setBillingPeriod("monthly");
+      setLastClaimedDate(null);
+      setShowProModal(false);
+    };
+    window.addEventListener("muse_reset_complete", resetPremiumState);
+    return () => window.removeEventListener("muse_reset_complete", resetPremiumState);
+  }, []);
 
   useEffect(() => {
     if (state.enabledSkills) {
@@ -256,6 +271,28 @@ export default function App() {
   }, [state.activeNotification, dispatch]);
 
   const isMobile = isMobileFrame || windowWidth <= 768;
+  const showRightPanelToggle = ["workspace", "chat", "studio", "journal"].includes(state.navView);
+  const rightPanelExpanded = state.navView === "studio"
+    ? !isStudioRightPanelCollapsed
+    : state.navView === "journal"
+      ? !isJournalRightPanelCollapsed
+      : state.pvOpen;
+  const rightPanelLabel = state.navView === "studio"
+    ? "右側設定"
+    : state.navView === "journal"
+      ? "週回顧"
+      : "預覽面板";
+  const toggleRightPanel = () => {
+    if (state.navView === "studio") {
+      setIsStudioRightPanelCollapsed((collapsed) => !collapsed);
+      return;
+    }
+    if (state.navView === "journal") {
+      setIsJournalRightPanelCollapsed((collapsed) => !collapsed);
+      return;
+    }
+    dispatch({ type: "TOGGLE_PV" });
+  };
 
   const appEntry = resolveAppEntry(window.location);
   const isOmniBar = appEntry === "omnibar";
@@ -424,13 +461,18 @@ export default function App() {
     if (state.navView === "studio") return (
       <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
         <StudioView state={state} dispatch={dispatch} send={send} genImg={genImg} isMobile={isMobile} />
-        {!isMobile && <StudioRightPanel state={state} dispatch={dispatch} />}
+        {!isMobile && <StudioRightPanel state={state} dispatch={dispatch} collapsed={isStudioRightPanelCollapsed} onToggle={() => setIsStudioRightPanelCollapsed((collapsed) => !collapsed)} />}
       </div>
     );
     if (state.navView === "journal") return (
       <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
         <JournalView state={state} dispatch={dispatch} send={send} isMobile={isMobile} />
-        {!isMobile && <JournalRightPanel />}
+        {!isMobile && (
+          <JournalRightPanel
+            collapsed={isJournalRightPanelCollapsed}
+            onToggle={() => setIsJournalRightPanelCollapsed((collapsed) => !collapsed)}
+          />
+        )}
       </div>
     );
     if (state.navView === "market") return (
@@ -963,6 +1005,7 @@ export default function App() {
 
   const modalsBlock = (
     <>
+      {state.studyTaskStorageError && <div role="alert" style={{ position: 'fixed', zIndex: 9999, bottom: 16, right: 16, maxWidth: 360, padding: 12, borderRadius: 8, background: '#fff3f1', color: '#8b1a1a', border: '1px solid #e2a8a0' }}>{state.studyTaskStorageError}</div>}
       {state.modal === "new-project" && <NewProjModal dispatch={dispatch} />}
       {state.modal === "add-file" && <AddFileModal state={state} dispatch={dispatch} />}
       {state.modal === "add-folder" && <AddFolderModal dispatch={dispatch} />}
@@ -987,10 +1030,8 @@ export default function App() {
         />
       )}
 
-      {/* 🛡️ System HUD for MCP/Status */}
-      <div className="no-drag">
-        <SystemHUD />
-      </div>      {/* 🛑 Breakpoint Modal */}
+      <div className="no-drag"><SystemHUD /></div>
+      {/* 🛑 Breakpoint Modal */}
       {activeUacRequest && (
         <div className="no-drag">
           <BreakpointModal 
@@ -1013,6 +1054,7 @@ export default function App() {
   if (isMobileFrame) {
     return (
       <MobileEmulatorLayout fontFamily={state.fontFamily} renderGlobalDeveloperSwitcher={renderGlobalDeveloperSwitcher}>
+        <button type="button" onClick={() => { setIsMobileFrame(false); dispatch({ type: 'SET_SB_OPEN', open: true }); window.museAPI?.windowAction('resize', { width: 1200, height: 800, center: true }); }} style={{ position: 'fixed', right: 12, top: 12, zIndex: 9999 }}>返回電腦版</button>
         {renderMainContent(true)}
         {modalsBlock}
       </MobileEmulatorLayout>
@@ -1029,8 +1071,11 @@ export default function App() {
           userTier={userTier} 
           credits={credits} 
           setShowProModal={setShowProModal} 
-          isMobileFrame={isMobileFrame} 
-          setIsMobileFrame={setIsMobileFrame} 
+          onMobilePreview={() => { setIsMobileFrame(true); dispatch({ type: 'SET_SB_OPEN', open: false }); dispatch({ type: 'SET_PV_OPEN', open: false }); window.museAPI?.windowAction('resize', { width: 450, height: 850, center: true }); }}
+          showRightPanelToggle={showRightPanelToggle}
+          rightPanelExpanded={rightPanelExpanded}
+          rightPanelLabel={rightPanelLabel}
+          onToggleRightPanel={toggleRightPanel}
           theme={T} 
         />
       }

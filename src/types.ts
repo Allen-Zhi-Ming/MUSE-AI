@@ -73,6 +73,7 @@ export interface ImageGenSettings {
 export interface GeneratedImage {
   url: string;
   prompt: string;
+  source?: "desktop-provider" | "local-sandbox-draft";
 }
 
 export interface Task {

@@ -2,8 +2,7 @@ import { AppState, Project, Thread, Message, FileItem, Folder, FileVersion } fro
 import { uid, T, MODES, MOCK_FILE_CONTENTS } from "./constants";
 import { analytics } from "./utils/analytics";
 
-const getSavedProfile = () => {
-  const defaultProfile = { 
+const getDefaultProfile = () => ({
     name: "YC", 
     bio: "視覺設計師 · 品牌顧問", 
     avatar: "YC", 
@@ -11,7 +10,10 @@ const getSavedProfile = () => {
     cover: "", 
     coverType: "color", 
     coverColor: "linear-gradient(135deg, #FEF3C7, #FDE68A)" 
-  };
+  });
+
+const getSavedProfile = () => {
+  const defaultProfile = getDefaultProfile();
   try {
     const saved = localStorage.getItem("muse_user_profile");
     if (saved) {
@@ -21,8 +23,7 @@ const getSavedProfile = () => {
   return defaultProfile;
 };
 
-const getSavedAiAssistant = () => {
-  const defaultAssistant = {
+const getDefaultAiAssistant = () => ({
     name: "Muse AI 智慧伴侶",
     avatar: "🪐",
     constellation: "雙子座",
@@ -30,7 +31,10 @@ const getSavedAiAssistant = () => {
     bubbleBg: "#FAF3F0", // default match Morandi Bg
     bubbleText: "#3E3532", // default match Morandi Text
     bubbleBorder: "#C68B7F" // default match Morandi Gold
-  };
+  });
+
+const getSavedAiAssistant = () => {
+  const defaultAssistant = getDefaultAiAssistant();
   try {
     const saved = localStorage.getItem("muse_ai_assistant");
     if (saved) {
@@ -40,6 +44,15 @@ const getSavedAiAssistant = () => {
   return defaultAssistant;
 };
 
+const getDefaultEnabledSkills = () => ({
+  similarweb: false,
+  markdown: false,
+  slides: false,
+  github_pages: false,
+  github_actions: false,
+  git_collab: false
+});
+
 const getSavedEnabledSkills = () => {
   try {
     const saved = localStorage.getItem("muse_enabled_skills");
@@ -47,14 +60,7 @@ const getSavedEnabledSkills = () => {
       return JSON.parse(saved);
     }
   } catch (e) {}
-  return {
-    similarweb: false,
-    markdown: false,
-    slides: false,
-    github_pages: false,
-    github_actions: false,
-    git_collab: false
-  };
+  return getDefaultEnabledSkills();
 };
 
 export const INIT: AppState = {
@@ -887,8 +893,20 @@ export function reducer(s: AppState, a: any): AppState {
         customModels: refreshedModels
       };
     }
-    case "IMPORT_ALL_DATA": return { ...s, ...a.data };
-    case "RESET_STATE": return { ...INIT };
+    case "IMPORT_ALL_DATA": {
+      if (!a.data || typeof a.data !== "object" || Array.isArray(a.data)) return s;
+      const safeData = Object.fromEntries(
+        Object.entries(a.data).filter(([key]) => Object.prototype.hasOwnProperty.call(INIT, key))
+      );
+      return { ...s, ...safeData };
+    }
+    case "RESET_STATE": return {
+      ...INIT,
+      aiAssistant: getDefaultAiAssistant(),
+      enabledSkills: getDefaultEnabledSkills(),
+      userProfile: getDefaultProfile(),
+      user: null
+    };
     default: return s;
   }
 }

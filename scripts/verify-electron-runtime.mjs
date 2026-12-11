@@ -36,7 +36,7 @@ assert.match(viteConfig, /plugins:\s*\[notBundle\(\)\]/, "Electron main dependen
 const parsedPackage = JSON.parse(packageJson);
 assert.equal(
   parsedPackage.dependencies?.["@modelcontextprotocol/server-filesystem"],
-  "1.0.0",
+  "2.4.2",
   "the filesystem MCP server must be an exact runtime dependency",
 );
 

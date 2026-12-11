@@ -1,6 +1,6 @@
 import { ipcMain, dialog, BrowserWindow } from 'electron';
 import fs from 'fs/promises';
-import * as xlsx from "xlsx";
+import { createSpreadsheetExport } from "./spreadsheetExport";
 import { Document, Packer, Paragraph, TextRun, HeadingLevel } from "docx";
 import PDFDocument from "pdfkit";
 import { PDFParse } from "pdf-parse";
@@ -76,14 +76,7 @@ export function registerFileHandlers(win: BrowserWindow | null) {
 
     try {
       if (ext === "xlsx" || ext === "csv") {
-        const lines = cleanContent.trim().split("\n");
-        const rows = lines.map(line => line.split(","));
-        const wb = xlsx.utils.book_new();
-        const ws = xlsx.utils.aoa_to_sheet(rows);
-        const maxCol = rows.reduce((max, row) => Math.max(max, row.length), 0);
-        ws["!cols"] = Array(maxCol).fill({ wch: 15 });
-        xlsx.utils.book_append_sheet(wb, ws, "Sheet1");
-        const buffer = xlsx.write(wb, { type: "buffer", bookType: "xlsx" });
+        const buffer = createSpreadsheetExport(cleanContent, ext);
         await fs.writeFile(filePath, buffer);
       } 
       else if (ext === "docx") {

@@ -18,6 +18,7 @@
     "verify:public-beta": "node scripts/verify-public-closed-beta.mjs",
     "verify:app-entry": "tsx scripts/verify-app-entry.mjs",
     "verify:electron-runtime": "tsx scripts/verify-electron-runtime.mjs",
+    "verify:security-components": "tsx scripts/verify-security-components.ts",
     "verify:ai": "tsx scripts/verify-ai-api.ts",
     "verify:study-tasks": "tsx scripts/verify-study-tasks.ts",
     "verify:study-pdf": "tsx scripts/verify-study-pdf.ts"
@@ -25,7 +26,7 @@
   "dependencies": {
     "@google/genai": "^1.29.0",
     "@modelcontextprotocol/sdk": "^1.29.0",
-    "@modelcontextprotocol/server-filesystem": "1.0.0",
+    "@modelcontextprotocol/server-filesystem": "2.4.2",
     "@supabase/supabase-js": "2.57.4",
     "@tailwindcss/vite": "^4.1.14",
     "@types/pdfkit": "^0.17.6",
@@ -49,7 +50,7 @@
     "remark-gfm": "^4.0.1",
     "undici": "^8.3.0",
     "vite": "^6.2.3",
-    "xlsx": "^0.18.5",
+    "xlsx": "file:vendor/xlsx-0.20.3.tgz",
     "zustand": "^5.0.14"
   },
   "devDependencies": {

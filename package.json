@@ -3,6 +3,11 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "overrides": {
+    "express@^4.21.2": {
+      "body-parser": "1.20.9"
+    }
+  },
   "main": "dist-electron/main.js",
   "scripts": {
     "dev": "vite --port 7636",

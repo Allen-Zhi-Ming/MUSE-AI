@@ -12,6 +12,13 @@ changing those overrides, verify Electron native rebuild and packaging as well
 as the web build; a successful web-only build does not establish compatibility.
 Use `npm ls node-gyp tar --all` to inspect the installed chain and `npm audit`
 plus `npm audit --omit=dev` to distinguish build-tool and runtime findings.
+The committed Electron configuration writes packages under `output/desktop-release`
+and only includes built renderer/Electron files and production dependencies; it
+does not include workspace data. Run `npm run verify:package-config` when changing
+the configuration, and run `npm run verify:packaged-boundary -- <absolute-unpacked-dir>`
+alongside `verify:packaged-licenses` against an isolated unsigned directory.
+Desktop state still uses the current working directory; installed-directory
+write permissions and data migration need separate release validation.
 
 The public product homepage remains visible at `https://museai.musedini.com/`, but unauthenticated visitors cannot open the login screen or workspace while this gate is active.
 

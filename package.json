@@ -27,6 +27,8 @@
     "verify:security-components": "tsx scripts/verify-security-components.ts",
     "verify:calendar-date": "tsx scripts/verify-calendar-date.ts",
     "verify:packaged-licenses": "node scripts/verify-packaged-licenses.cjs",
+    "verify:packaged-boundary": "node scripts/verify-packaged-boundary.cjs",
+    "verify:package-config": "node scripts/verify-package-config.cjs",
     "verify:ai": "tsx scripts/verify-ai-api.ts",
     "verify:study-tasks": "tsx scripts/verify-study-tasks.ts",
     "verify:study-pdf": "tsx scripts/verify-study-pdf.ts"

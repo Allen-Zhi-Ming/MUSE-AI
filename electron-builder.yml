@@ -1,3 +1,18 @@
+directories:
+  output: output/desktop-release
+files:
+  - dist/**/*
+  - dist-electron/**/*.js
+  - dist-electron/**/*.mjs
+  - dist-electron/**/*.cjs
+  - package.json
+  - '!dist/**/workspace_data.json'
+  - '!dist/**/.env*'
+  - '!dist/**/*.{pem,key,p12,pfx}'
+  - '!dist/**/{credential,credentials,service-account,service_account}.json'
+  - '!dist/**/{id_rsa,id_ed25519}'
+  - '!dist/**/{private,private-canary,output,cache,worktrees,backups,.antigravity}{,/**/*}'
+  - '!dist-electron/**/.env*'
 extraResources:
   - from: node_modules/xlsx/LICENSE
     to: licenses/sheetjs/LICENSE
